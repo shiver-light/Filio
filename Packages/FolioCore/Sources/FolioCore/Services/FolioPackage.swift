@@ -137,6 +137,10 @@ public struct FolioPackageContentItem: Codable, Equatable, Sendable {
     public let writtenDate: Date?
     public let imageAssetPath: String?
     public let overrideTypesetting: TypesettingStyle?
+    public let themeID: String?
+    public let themeText: String?
+    public let themeCategory: String?
+    public let themeSelectedAt: Date?
 
     public init(
         id: UUID,
@@ -148,7 +152,11 @@ public struct FolioPackageContentItem: Codable, Equatable, Sendable {
         authorLocation: String,
         writtenDate: Date?,
         imageAssetPath: String?,
-        overrideTypesetting: TypesettingStyle?
+        overrideTypesetting: TypesettingStyle?,
+        themeID: String? = nil,
+        themeText: String? = nil,
+        themeCategory: String? = nil,
+        themeSelectedAt: Date? = nil
     ) {
         self.id = id
         self.sortOrder = sortOrder
@@ -160,6 +168,10 @@ public struct FolioPackageContentItem: Codable, Equatable, Sendable {
         self.writtenDate = writtenDate
         self.imageAssetPath = imageAssetPath
         self.overrideTypesetting = overrideTypesetting
+        self.themeID = themeID
+        self.themeText = themeText
+        self.themeCategory = themeCategory
+        self.themeSelectedAt = themeSelectedAt
     }
 }
 
@@ -269,7 +281,11 @@ public struct FolioPackage: Equatable, Sendable {
                 location: item.authorLocation,
                 writtenAt: item.writtenDate,
                 imageData: imageData,
-                typesettingOverride: item.overrideTypesetting
+                typesettingOverride: item.overrideTypesetting,
+                themeID: item.themeID,
+                themeText: item.themeText,
+                themeCategory: item.themeCategory,
+                themeSelectedAt: item.themeSelectedAt
             )
         }
 
@@ -397,7 +413,11 @@ public struct FolioPackageEncoder: Sendable {
                     authorLocation: item.location,
                     writtenDate: item.writtenAt,
                     imageAssetPath: itemAssetPath,
-                    overrideTypesetting: item.typesettingOverride
+                    overrideTypesetting: item.typesettingOverride,
+                    themeID: item.themeID,
+                    themeText: item.themeText,
+                    themeCategory: item.themeCategory,
+                    themeSelectedAt: item.themeSelectedAt
                 )
             )
         }

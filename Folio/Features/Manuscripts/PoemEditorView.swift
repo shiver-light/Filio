@@ -43,6 +43,10 @@ struct PoemEditorView: View {
     @State private var showCollectSheet: Bool = false
     @State private var showImageShareSheet: Bool = false
 
+    @State private var themeService = ThemeSelectionService()
+    @State private var activePrompt: WritingTheme?
+    @State private var hasResolvedPrompt: Bool = false
+
     var body: some View {
         ZStack {
             FolioTheme.paperBackground(for: colorScheme)
@@ -147,9 +151,18 @@ struct PoemEditorView: View {
         .onAppear {
             loadFromModel()
             if isNewDraft && !hasEverSavedContent {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
-                    focusedField = .body
+                if settings.promptCreationEnabled && !poem.hasThemePrompt && !hasResolvedPrompt {
+                    if activePrompt == nil {
+                        activePrompt = themeService.drawNext()
+                    }
+                } else {
+                    hasResolvedPrompt = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+                        focusedField = .body
+                    }
                 }
+            } else {
+                hasResolvedPrompt = true
             }
         }
         .onDisappear {
@@ -192,25 +205,93 @@ struct PoemEditorView: View {
         }
     }
 
+    private func promptTitleSlot(prompt: WritingTheme) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(settings.localized(prompt.category.localizationKey))
+                .font(.caption)
+                .foregroundStyle(FolioTheme.inkTertiary(for: colorScheme))
+
+            Text(prompt.text)
+                .font(FolioTheme.font(settings.defaultFontStyle, size: 22, weight: .medium))
+                .foregroundStyle(FolioTheme.inkPrimary(for: colorScheme))
+
+            HStack(spacing: 14) {
+                Button {
+                    confirmPrompt(prompt)
+                } label: {
+                    Text(settings.localized("theme.action.use_this"))
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(FolioTheme.accentLiterary(for: colorScheme))
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    activePrompt = themeService.drawNext()
+                } label: {
+                    Label(settings.localized("theme.action.another"), systemImage: "arrow.clockwise")
+                        .font(.subheadline)
+                        .foregroundStyle(FolioTheme.inkSecondary(for: colorScheme))
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    activePrompt = nil
+                    hasResolvedPrompt = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                        focusedField = .body
+                    }
+                } label: {
+                    Text(settings.localized("theme.action.free_write"))
+                        .font(.subheadline)
+                        .foregroundStyle(FolioTheme.inkTertiary(for: colorScheme))
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.top, 2)
+        }
+    }
+
+    private func confirmPrompt(_ prompt: WritingTheme) {
+        poem.themeID = prompt.id
+        poem.themeText = prompt.text
+        poem.themeCategory = prompt.category.rawValue
+        poem.themeSelectedAt = Date()
+        themeService.markConfirmed(prompt)
+
+        titleText = prompt.text
+        hasResolvedPrompt = true
+        activePrompt = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+            focusedField = .body
+        }
+    }
+
     // MARK: - Write Mode (Minimalist Plain Text)
 
     private var editorArea: some View {
         VStack(alignment: .leading, spacing: 0) {
-            TextField(
-                "",
-                text: $titleText,
-                prompt: Text(settings.localized("editor.title.placeholder"))
-                    .foregroundStyle(FolioTheme.inkTertiary(for: colorScheme)),
-                axis: .vertical
-            )
-            .focused($focusedField, equals: .title)
-            .font(FolioTheme.font(settings.defaultFontStyle, size: 22, weight: .medium))
-            .foregroundStyle(FolioTheme.inkPrimary(for: colorScheme))
-            .padding(.horizontal, 24)
-            .padding(.top, 20)
-            .padding(.bottom, 10)
-            .onChange(of: titleText) { _, _ in
-                handleTextChange()
+            if isNewDraft && settings.promptCreationEnabled && !hasResolvedPrompt, let prompt = activePrompt {
+                promptTitleSlot(prompt: prompt)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 20)
+                    .padding(.bottom, 12)
+            } else {
+                TextField(
+                    "",
+                    text: $titleText,
+                    prompt: Text(settings.localized("editor.title.placeholder"))
+                        .foregroundStyle(FolioTheme.inkTertiary(for: colorScheme)),
+                    axis: .vertical
+                )
+                .focused($focusedField, equals: .title)
+                .font(FolioTheme.font(settings.defaultFontStyle, size: 22, weight: .medium))
+                .foregroundStyle(FolioTheme.inkPrimary(for: colorScheme))
+                .padding(.horizontal, 24)
+                .padding(.top, 20)
+                .padding(.bottom, 10)
+                .onChange(of: titleText) { _, _ in
+                    handleTextChange()
+                }
             }
 
             if !poem.epigraph.isEmpty || !poem.location.isEmpty {

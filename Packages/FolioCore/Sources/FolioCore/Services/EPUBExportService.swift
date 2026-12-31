@@ -100,6 +100,10 @@ public enum EPUBExportService {
             case .poem:
                 let pTitle = item.title.isEmpty ? labels.untitled : item.title
                 var body = "<h2 class=\"poem-title\">\(escapeHTML(pTitle))</h2>"
+                let effectiveStyle = item.typesettingOverride ?? input.typesettingStyle
+                if effectiveStyle.showThemePrompt, let theme = item.themeText, !theme.isEmpty {
+                    body += "<p class=\"epigraph\">命题：\(escapeHTML(theme))</p>"
+                }
                 if !item.epigraph.isEmpty {
                     body += "<p class=\"epigraph\">\(escapeHTML(item.epigraph))</p>"
                 }

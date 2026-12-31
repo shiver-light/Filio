@@ -49,6 +49,21 @@
 - `swift test --package-path Packages/FolioCore`：27 个单元测试全部通过（含 `PoemImportTests`：简繁体混合书名号、正文引用《红楼梦》防误拆、无标题/连续标题/空正文、UTF-8/UTF-16 BOM、500 首原创测试诗批量导入 + 重复跳过 + 收入诗集 + 整批撤销）。
 - `xcodebuild -project Folio.xcodeproj -scheme Folio -destination 'platform=iOS Simulator,id=CEA22549-16C0-4E41-BCFB-40B432E04024' test`：`** TEST SUCCEEDED **`（`FolioTests` 1/1 passed）。
 - 本阶段完成后按计划暂停，暂不进入 Phase 7。
+
+---
+
+## Phase 6.7：命题创作（继续暂停 Phase 7）
+**目标**：为手稿创作提供可选的本地命题灵感模式，复用原有标题位置与极简编辑流，保持自由创作不受干扰。
+
+- [x] **创作偏好开关**（`ProfileView` → `创作偏好` → `命题创作`，默认关闭；持久化于 `AuthorProfile.promptCreationEnabled`）
+- [x] **极简命题交互**（`PoemEditorView`）：开启后新建诗歌在标题区直接展示随机主题，提供「就写这个」「换一个」「自由创作」；确认后将主题填入默认标题、自动聚焦正文、隐藏操作区并快照保存 `themeID`/`themeText`/`themeCategory`/`themeSelectedAt`；未确认且未输入正文退出时不生成空白手稿
+- [x] **本地主题库与抽取**（`ThemeLibrary` + `ThemeSelectionService`）：内置 `themes_zh_hans.json`（1011 个原创中文主题，覆盖自然意象、时间季节、地点空间、情绪心理、人际关系、记忆往事、日常生活、孤独存在、哲学概念、具体情境、对立矛盾 11 类，0 重复）；同次创作不重复、已确认降权、耗尽自动洗牌
+- [x] **全链路兼容**：`Poem` 轻量迁移、手稿列表「命题」标记、创作详情查看原始命题、搜索匹配原始命题、备份恢复与定稿快照保留；`TypesettingStyle.showThemePrompt`（默认关闭）控制 PDF、EPUB 与网页阅读器是否展示命题
+
+**验收记录**：
+- `swift test --package-path Packages/FolioCore --filter ThemePromptTests`：全部通过（1011 主题质量与去重检查、连续 100 次抽取不重复、磁盘数据库重开迁移、搜索/备份恢复/定稿与 `showThemePrompt` 显隐）。
+- `xcodebuild -project Folio.xcodeproj -scheme Folio -destination 'platform=iOS Simulator,id=CEA22549-16C0-4E41-BCFB-40B432E04024' test`：`** TEST SUCCEEDED **`。
+- 本阶段完成后继续暂停，暂不进入 Phase 7。
 - Simulator 实机运行：`xcrun simctl launch` 成功启动 `com.folio.poetry.app`。
 
 ---
@@ -80,6 +95,21 @@
 - `swift test --package-path Packages/FolioCore`：27 个单元测试全部通过（含 `PoemImportTests`：简繁体混合书名号、正文引用《红楼梦》防误拆、无标题/连续标题/空正文、UTF-8/UTF-16 BOM、500 首原创测试诗批量导入 + 重复跳过 + 收入诗集 + 整批撤销）。
 - `xcodebuild -project Folio.xcodeproj -scheme Folio -destination 'platform=iOS Simulator,id=CEA22549-16C0-4E41-BCFB-40B432E04024' test`：`** TEST SUCCEEDED **`（`FolioTests` 1/1 passed）。
 - 本阶段完成后按计划暂停，暂不进入 Phase 7。
+
+---
+
+## Phase 6.7：命题创作（继续暂停 Phase 7）
+**目标**：为手稿创作提供可选的本地命题灵感模式，复用原有标题位置与极简编辑流，保持自由创作不受干扰。
+
+- [x] **创作偏好开关**（`ProfileView` → `创作偏好` → `命题创作`，默认关闭；持久化于 `AuthorProfile.promptCreationEnabled`）
+- [x] **极简命题交互**（`PoemEditorView`）：开启后新建诗歌在标题区直接展示随机主题，提供「就写这个」「换一个」「自由创作」；确认后将主题填入默认标题、自动聚焦正文、隐藏操作区并快照保存 `themeID`/`themeText`/`themeCategory`/`themeSelectedAt`；未确认且未输入正文退出时不生成空白手稿
+- [x] **本地主题库与抽取**（`ThemeLibrary` + `ThemeSelectionService`）：内置 `themes_zh_hans.json`（1011 个原创中文主题，覆盖自然意象、时间季节、地点空间、情绪心理、人际关系、记忆往事、日常生活、孤独存在、哲学概念、具体情境、对立矛盾 11 类，0 重复）；同次创作不重复、已确认降权、耗尽自动洗牌
+- [x] **全链路兼容**：`Poem` 轻量迁移、手稿列表「命题」标记、创作详情查看原始命题、搜索匹配原始命题、备份恢复与定稿快照保留；`TypesettingStyle.showThemePrompt`（默认关闭）控制 PDF、EPUB 与网页阅读器是否展示命题
+
+**验收记录**：
+- `swift test --package-path Packages/FolioCore --filter ThemePromptTests`：全部通过（1011 主题质量与去重检查、连续 100 次抽取不重复、磁盘数据库重开迁移、搜索/备份恢复/定稿与 `showThemePrompt` 显隐）。
+- `xcodebuild -project Folio.xcodeproj -scheme Folio -destination 'platform=iOS Simulator,id=CEA22549-16C0-4E41-BCFB-40B432E04024' test`：`** TEST SUCCEEDED **`。
+- 本阶段完成后继续暂停，暂不进入 Phase 7。
 - Simulator 实机运行：`xcrun simctl launch` 启动成功并完成截图验证。
 
 ---
@@ -112,6 +142,21 @@
 - `swift test --package-path Packages/FolioCore`：27 个单元测试全部通过（含 `PoemImportTests`：简繁体混合书名号、正文引用《红楼梦》防误拆、无标题/连续标题/空正文、UTF-8/UTF-16 BOM、500 首原创测试诗批量导入 + 重复跳过 + 收入诗集 + 整批撤销）。
 - `xcodebuild -project Folio.xcodeproj -scheme Folio -destination 'platform=iOS Simulator,id=CEA22549-16C0-4E41-BCFB-40B432E04024' test`：`** TEST SUCCEEDED **`（`FolioTests` 1/1 passed）。
 - 本阶段完成后按计划暂停，暂不进入 Phase 7。
+
+---
+
+## Phase 6.7：命题创作（继续暂停 Phase 7）
+**目标**：为手稿创作提供可选的本地命题灵感模式，复用原有标题位置与极简编辑流，保持自由创作不受干扰。
+
+- [x] **创作偏好开关**（`ProfileView` → `创作偏好` → `命题创作`，默认关闭；持久化于 `AuthorProfile.promptCreationEnabled`）
+- [x] **极简命题交互**（`PoemEditorView`）：开启后新建诗歌在标题区直接展示随机主题，提供「就写这个」「换一个」「自由创作」；确认后将主题填入默认标题、自动聚焦正文、隐藏操作区并快照保存 `themeID`/`themeText`/`themeCategory`/`themeSelectedAt`；未确认且未输入正文退出时不生成空白手稿
+- [x] **本地主题库与抽取**（`ThemeLibrary` + `ThemeSelectionService`）：内置 `themes_zh_hans.json`（1011 个原创中文主题，覆盖自然意象、时间季节、地点空间、情绪心理、人际关系、记忆往事、日常生活、孤独存在、哲学概念、具体情境、对立矛盾 11 类，0 重复）；同次创作不重复、已确认降权、耗尽自动洗牌
+- [x] **全链路兼容**：`Poem` 轻量迁移、手稿列表「命题」标记、创作详情查看原始命题、搜索匹配原始命题、备份恢复与定稿快照保留；`TypesettingStyle.showThemePrompt`（默认关闭）控制 PDF、EPUB 与网页阅读器是否展示命题
+
+**验收记录**：
+- `swift test --package-path Packages/FolioCore --filter ThemePromptTests`：全部通过（1011 主题质量与去重检查、连续 100 次抽取不重复、磁盘数据库重开迁移、搜索/备份恢复/定稿与 `showThemePrompt` 显隐）。
+- `xcodebuild -project Folio.xcodeproj -scheme Folio -destination 'platform=iOS Simulator,id=CEA22549-16C0-4E41-BCFB-40B432E04024' test`：`** TEST SUCCEEDED **`。
+- 本阶段完成后继续暂停，暂不进入 Phase 7。
 - Simulator 实机运行：`xcrun simctl launch` 启动成功并完成截图验证。
 
 ---
@@ -142,6 +187,21 @@
 - `swift test --package-path Packages/FolioCore`：27 个单元测试全部通过（含 `PoemImportTests`：简繁体混合书名号、正文引用《红楼梦》防误拆、无标题/连续标题/空正文、UTF-8/UTF-16 BOM、500 首原创测试诗批量导入 + 重复跳过 + 收入诗集 + 整批撤销）。
 - `xcodebuild -project Folio.xcodeproj -scheme Folio -destination 'platform=iOS Simulator,id=CEA22549-16C0-4E41-BCFB-40B432E04024' test`：`** TEST SUCCEEDED **`（`FolioTests` 1/1 passed）。
 - 本阶段完成后按计划暂停，暂不进入 Phase 7。
+
+---
+
+## Phase 6.7：命题创作（继续暂停 Phase 7）
+**目标**：为手稿创作提供可选的本地命题灵感模式，复用原有标题位置与极简编辑流，保持自由创作不受干扰。
+
+- [x] **创作偏好开关**（`ProfileView` → `创作偏好` → `命题创作`，默认关闭；持久化于 `AuthorProfile.promptCreationEnabled`）
+- [x] **极简命题交互**（`PoemEditorView`）：开启后新建诗歌在标题区直接展示随机主题，提供「就写这个」「换一个」「自由创作」；确认后将主题填入默认标题、自动聚焦正文、隐藏操作区并快照保存 `themeID`/`themeText`/`themeCategory`/`themeSelectedAt`；未确认且未输入正文退出时不生成空白手稿
+- [x] **本地主题库与抽取**（`ThemeLibrary` + `ThemeSelectionService`）：内置 `themes_zh_hans.json`（1011 个原创中文主题，覆盖自然意象、时间季节、地点空间、情绪心理、人际关系、记忆往事、日常生活、孤独存在、哲学概念、具体情境、对立矛盾 11 类，0 重复）；同次创作不重复、已确认降权、耗尽自动洗牌
+- [x] **全链路兼容**：`Poem` 轻量迁移、手稿列表「命题」标记、创作详情查看原始命题、搜索匹配原始命题、备份恢复与定稿快照保留；`TypesettingStyle.showThemePrompt`（默认关闭）控制 PDF、EPUB 与网页阅读器是否展示命题
+
+**验收记录**：
+- `swift test --package-path Packages/FolioCore --filter ThemePromptTests`：全部通过（1011 主题质量与去重检查、连续 100 次抽取不重复、磁盘数据库重开迁移、搜索/备份恢复/定稿与 `showThemePrompt` 显隐）。
+- `xcodebuild -project Folio.xcodeproj -scheme Folio -destination 'platform=iOS Simulator,id=CEA22549-16C0-4E41-BCFB-40B432E04024' test`：`** TEST SUCCEEDED **`。
+- 本阶段完成后继续暂停，暂不进入 Phase 7。
 - `xcodebuild -configuration Release -destination 'generic/platform=iOS' build`：`** BUILD SUCCEEDED **`。
 - 真机验证：已成功在 `raymond的iPhone`（iPhone 13 Pro Max，UDID `00008110-000A19203482401E`）安装并启动 `com.folio.poetry.app`。
 - TestFlight 阻塞项：当前使用个人免费团队（`Personal Team: P5XP9MKCP2`），需付费 Apple Developer Program 账号方可执行 App Store Connect / TestFlight 上传。
@@ -175,6 +235,21 @@
 - `swift test --package-path Packages/FolioCore`：27 个单元测试全部通过（含 `PoemImportTests`：简繁体混合书名号、正文引用《红楼梦》防误拆、无标题/连续标题/空正文、UTF-8/UTF-16 BOM、500 首原创测试诗批量导入 + 重复跳过 + 收入诗集 + 整批撤销）。
 - `xcodebuild -project Folio.xcodeproj -scheme Folio -destination 'platform=iOS Simulator,id=CEA22549-16C0-4E41-BCFB-40B432E04024' test`：`** TEST SUCCEEDED **`（`FolioTests` 1/1 passed）。
 - 本阶段完成后按计划暂停，暂不进入 Phase 7。
+
+---
+
+## Phase 6.7：命题创作（继续暂停 Phase 7）
+**目标**：为手稿创作提供可选的本地命题灵感模式，复用原有标题位置与极简编辑流，保持自由创作不受干扰。
+
+- [x] **创作偏好开关**（`ProfileView` → `创作偏好` → `命题创作`，默认关闭；持久化于 `AuthorProfile.promptCreationEnabled`）
+- [x] **极简命题交互**（`PoemEditorView`）：开启后新建诗歌在标题区直接展示随机主题，提供「就写这个」「换一个」「自由创作」；确认后将主题填入默认标题、自动聚焦正文、隐藏操作区并快照保存 `themeID`/`themeText`/`themeCategory`/`themeSelectedAt`；未确认且未输入正文退出时不生成空白手稿
+- [x] **本地主题库与抽取**（`ThemeLibrary` + `ThemeSelectionService`）：内置 `themes_zh_hans.json`（1011 个原创中文主题，覆盖自然意象、时间季节、地点空间、情绪心理、人际关系、记忆往事、日常生活、孤独存在、哲学概念、具体情境、对立矛盾 11 类，0 重复）；同次创作不重复、已确认降权、耗尽自动洗牌
+- [x] **全链路兼容**：`Poem` 轻量迁移、手稿列表「命题」标记、创作详情查看原始命题、搜索匹配原始命题、备份恢复与定稿快照保留；`TypesettingStyle.showThemePrompt`（默认关闭）控制 PDF、EPUB 与网页阅读器是否展示命题
+
+**验收记录**：
+- `swift test --package-path Packages/FolioCore --filter ThemePromptTests`：全部通过（1011 主题质量与去重检查、连续 100 次抽取不重复、磁盘数据库重开迁移、搜索/备份恢复/定稿与 `showThemePrompt` 显隐）。
+- `xcodebuild -project Folio.xcodeproj -scheme Folio -destination 'platform=iOS Simulator,id=CEA22549-16C0-4E41-BCFB-40B432E04024' test`：`** TEST SUCCEEDED **`。
+- 本阶段完成后继续暂停，暂不进入 Phase 7。
 
 ---
 
@@ -221,3 +296,18 @@
 - `swift test --package-path Packages/FolioCore`：27 个单元测试全部通过（含 `PoemImportTests`：简繁体混合书名号、正文引用《红楼梦》防误拆、无标题/连续标题/空正文、UTF-8/UTF-16 BOM、500 首原创测试诗批量导入 + 重复跳过 + 收入诗集 + 整批撤销）。
 - `xcodebuild -project Folio.xcodeproj -scheme Folio -destination 'platform=iOS Simulator,id=CEA22549-16C0-4E41-BCFB-40B432E04024' test`：`** TEST SUCCEEDED **`（`FolioTests` 1/1 passed）。
 - 本阶段完成后按计划暂停，暂不进入 Phase 7。
+
+---
+
+## Phase 6.7：命题创作（继续暂停 Phase 7）
+**目标**：为手稿创作提供可选的本地命题灵感模式，复用原有标题位置与极简编辑流，保持自由创作不受干扰。
+
+- [x] **创作偏好开关**（`ProfileView` → `创作偏好` → `命题创作`，默认关闭；持久化于 `AuthorProfile.promptCreationEnabled`）
+- [x] **极简命题交互**（`PoemEditorView`）：开启后新建诗歌在标题区直接展示随机主题，提供「就写这个」「换一个」「自由创作」；确认后将主题填入默认标题、自动聚焦正文、隐藏操作区并快照保存 `themeID`/`themeText`/`themeCategory`/`themeSelectedAt`；未确认且未输入正文退出时不生成空白手稿
+- [x] **本地主题库与抽取**（`ThemeLibrary` + `ThemeSelectionService`）：内置 `themes_zh_hans.json`（1011 个原创中文主题，覆盖自然意象、时间季节、地点空间、情绪心理、人际关系、记忆往事、日常生活、孤独存在、哲学概念、具体情境、对立矛盾 11 类，0 重复）；同次创作不重复、已确认降权、耗尽自动洗牌
+- [x] **全链路兼容**：`Poem` 轻量迁移、手稿列表「命题」标记、创作详情查看原始命题、搜索匹配原始命题、备份恢复与定稿快照保留；`TypesettingStyle.showThemePrompt`（默认关闭）控制 PDF、EPUB 与网页阅读器是否展示命题
+
+**验收记录**：
+- `swift test --package-path Packages/FolioCore --filter ThemePromptTests`：全部通过（1011 主题质量与去重检查、连续 100 次抽取不重复、磁盘数据库重开迁移、搜索/备份恢复/定稿与 `showThemePrompt` 显隐）。
+- `xcodebuild -project Folio.xcodeproj -scheme Folio -destination 'platform=iOS Simulator,id=CEA22549-16C0-4E41-BCFB-40B432E04024' test`：`** TEST SUCCEEDED **`。
+- 本阶段完成后继续暂停，暂不进入 Phase 7。

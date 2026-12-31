@@ -17,7 +17,10 @@ let package = Package(
     targets: [
         .target(
             name: "FolioCore",
-            path: "Sources/FolioCore"
+            path: "Sources/FolioCore",
+            resources: [
+                .process("Resources")
+            ]
         ),
         .testTarget(
             name: "FolioCoreTests",

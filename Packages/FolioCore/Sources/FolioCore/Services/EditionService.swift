@@ -30,7 +30,11 @@ public enum EditionService {
                     location: poem.location,
                     writtenAt: poem.writtenAt,
                     imageData: nil,
-                    typesettingOverride: item.typesettingOverride
+                    typesettingOverride: item.typesettingOverride,
+                    themeID: poem.themeID,
+                    themeText: poem.themeText,
+                    themeCategory: poem.themeCategory,
+                    themeSelectedAt: poem.themeSelectedAt
                 )
             } else {
                 return EditionItemSnapshot(

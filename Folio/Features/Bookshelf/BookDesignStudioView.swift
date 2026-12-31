@@ -499,6 +499,7 @@ struct BookDesignStudioView: View {
                 }
                 .pickerStyle(.segmented)
             }
+            Toggle(settings.localized("typesetting.show_theme_prompt"), isOn: $typesetting.showThemePrompt)
         }
     }
 

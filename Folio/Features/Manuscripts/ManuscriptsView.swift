@@ -44,9 +44,38 @@ struct ManuscriptsView: View {
         return PoemService.sortPoems(filtered, by: sortOrder, direction: sortDirection)
     }
 
-    private var selectedPoems: [Poem] {
-        let poemByID = Dictionary(uniqueKeysWithValues: poems.map { ($0.id, $0) })
+    private var visibleSelectedPoems: [Poem] {
+        let poemByID = Dictionary(uniqueKeysWithValues: filteredPoems.map { ($0.id, $0) })
         return selectedPoemIDs.compactMap { poemByID[$0] }
+    }
+
+    private var visibleSelectedCount: Int {
+        visibleSelectedPoems.count
+    }
+
+    private var areAllVisibleSelected: Bool {
+        !filteredPoems.isEmpty && filteredPoems.allSatisfy { selectedPoemIDs.contains($0.id) }
+    }
+
+    private var selectionSetBinding: Binding<Set<UUID>> {
+        Binding(
+            get: { Set(visibleSelectedPoems.map(\.id)) },
+            set: { newSet in
+                let visibleIDs = Set(filteredPoems.map(\.id))
+                var updated = selectedPoemIDs.filter { visibleIDs.contains($0) && newSet.contains($0) }
+                for poem in filteredPoems where newSet.contains(poem.id) && !updated.contains(poem.id) {
+                    updated.append(poem.id)
+                }
+                selectedPoemIDs = updated
+            }
+        )
+    }
+
+    private var batchExportText: String {
+        visibleSelectedPoems.map { poem in
+            let title = poem.isUntitled ? settings.localized("manuscripts.untitled") : poem.title
+            return "《\(title)》\n\n\(poem.body)"
+        }.joined(separator: "\n\n---\n\n")
     }
 
     var body: some View {
@@ -90,9 +119,8 @@ struct ManuscriptsView: View {
             CollectPoemSheet(poem: poem)
         }
         .sheet(isPresented: $showBatchCollectSheet) {
-            BatchCollectPoemsSheet(poems: selectedPoems) {
-                isSelecting = false
-                selectedPoemIDs.removeAll()
+            BatchCollectPoemsSheet(poems: visibleSelectedPoems) {
+                exitSelectionMode()
             }
         }
         .alert(
@@ -124,16 +152,17 @@ struct ManuscriptsView: View {
             }
         }
         .alert(
-            settings.localizedFormat("manuscripts.batch_delete.title", selectedPoemIDs.count),
+            settings.localizedFormat("manuscripts.batch_delete.title", visibleSelectedCount),
             isPresented: $showBatchDeleteConfirm
         ) {
             Button(settings.localized("manuscripts.delete"), role: .destructive) {
-                if let current = selectedSplitPoem, selectedPoemIDs.contains(current.id) {
+                let targets = visibleSelectedPoems
+                let targetIDs = Set(targets.map(\.id))
+                if let current = selectedSplitPoem, targetIDs.contains(current.id) {
                     selectedSplitPoem = nil
                 }
-                PoemService.deletePoems(selectedPoems, in: modelContext)
-                selectedPoemIDs.removeAll()
-                isSelecting = false
+                PoemService.deletePoems(targets, in: modelContext)
+                exitSelectionMode()
             }
             Button(settings.localized("manuscripts.cancel"), role: .cancel) {}
         } message: {
@@ -225,43 +254,28 @@ struct ManuscriptsView: View {
                         action: poems.isEmpty ? createAndOpenPoem : nil
                     )
                 } else {
-                    List {
+                    List(selection: isSelecting ? selectionSetBinding : .constant(Set<UUID>())) {
                         ForEach(filteredPoems) { poem in
-                            Button {
-                                isSearchFocused = false
+                            Group {
                                 if isSelecting {
-                                    toggleSelection(poem.id)
-                                } else if horizontalSizeClass == .regular {
-                                    splitIsNewDraft = false
-                                    selectedSplitPoem = poem
-                                } else {
-                                    navigationPath.append(.editor(poem, isNew: false))
-                                }
-                            } label: {
-                                HStack(spacing: 12) {
-                                    if isSelecting {
-                                        if let order = selectedPoemIDs.firstIndex(of: poem.id).map({ $0 + 1 }) {
-                                            Text("\(order)")
-                                                .font(.caption.weight(.semibold))
-                                                .foregroundStyle(.white)
-                                                .frame(width: 22, height: 22)
-                                                .background(FolioColors.accent(colorScheme))
-                                                .clipShape(Circle())
-                                        } else {
-                                            Image(systemName: "circle")
-                                                .foregroundStyle(FolioColors.inkTertiary(colorScheme))
-                                                .font(.system(size: 20))
-                                        }
-                                    }
                                     poemRow(poem)
+                                } else {
+                                    Button {
+                                        isSearchFocused = false
+                                        if horizontalSizeClass == .regular {
+                                            splitIsNewDraft = false
+                                            selectedSplitPoem = poem
+                                        } else {
+                                            navigationPath.append(.editor(poem, isNew: false))
+                                        }
+                                    } label: {
+                                        poemRow(poem)
+                                    }
+                                    .buttonStyle(.plain)
                                 }
                             }
-                            .buttonStyle(.plain)
-                            .listRowBackground(
-                                (horizontalSizeClass == .regular && selectedSplitPoem?.id == poem.id)
-                                ? FolioColors.surface(colorScheme)
-                                : FolioColors.paper(colorScheme)
-                            )
+                            .tag(poem.id)
+                            .listRowBackground(rowBackground(for: poem))
                             .listRowSeparatorTint(FolioColors.hairline(colorScheme))
                             .listRowInsets(EdgeInsets(top: 17, leading: 24, bottom: 17, trailing: 24))
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -278,6 +292,13 @@ struct ManuscriptsView: View {
                                 .tint(FolioColors.accent(colorScheme))
                             }
                             .contextMenu {
+                                Button {
+                                    isSearchFocused = false
+                                    isSelecting = true
+                                    selectedPoemIDs = [poem.id]
+                                } label: {
+                                    Label(settings.localized("manuscripts.select"), systemImage: "checklist")
+                                }
                                 Button {
                                     if horizontalSizeClass == .regular {
                                         splitIsNewDraft = false
@@ -304,6 +325,8 @@ struct ManuscriptsView: View {
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
                     .scrollDismissesKeyboard(.interactively)
+                    .tint(FolioColors.accent(colorScheme))
+                    .environment(\.editMode, .constant(isSelecting ? .active : .inactive))
                 }
 
                 if isSelecting {
@@ -311,32 +334,76 @@ struct ManuscriptsView: View {
                 }
             }
         }
+        .toolbar(isSelecting ? .hidden : .visible, for: .tabBar)
+        .onChange(of: searchQuery) { _, _ in
+            pruneInvisibleSelections()
+        }
+        .onChange(of: selectedFilter) { _, _ in
+            pruneInvisibleSelections()
+        }
+    }
+
+    private func rowBackground(for poem: Poem) -> Color {
+        if isSelecting && selectedPoemIDs.contains(poem.id) {
+            return FolioColors.accent(colorScheme).opacity(0.09)
+        }
+        if horizontalSizeClass == .regular && selectedSplitPoem?.id == poem.id {
+            return FolioColors.surface(colorScheme)
+        }
+        return FolioColors.paper(colorScheme)
     }
 
     private var headerBar: some View {
         HStack(alignment: .center, spacing: 12) {
-            Text(settings.localized("manuscripts.title"))
-                .font(.system(size: 32, weight: .bold))
-                .tracking(-0.8)
-                .foregroundStyle(FolioColors.inkPrimary(colorScheme))
-
-            Spacer()
-
-            if !poems.isEmpty {
+            if isSelecting {
                 Button {
-                    isSelecting.toggle()
-                    if !isSelecting {
-                        selectedPoemIDs.removeAll()
-                    }
+                    toggleSelectAllVisible()
                 } label: {
-                    Text(settings.localized(isSelecting ? "editor.metadata.done" : "manuscripts.select"))
-                        .font(.system(size: 15))
+                    Text(settings.localized(areAllVisibleSelected ? "manuscripts.deselect_all" : "manuscripts.select_all"))
+                        .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(FolioColors.accent(colorScheme))
                 }
                 .buttonStyle(.plain)
-            }
+                .disabled(filteredPoems.isEmpty)
 
-            if !isSelecting {
+                Spacer()
+
+                Text(settings.localizedFormat("manuscripts.selected_count", visibleSelectedCount))
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(FolioColors.inkPrimary(colorScheme))
+
+                Spacer()
+
+                Button {
+                    exitSelectionMode()
+                } label: {
+                    Text(settings.localized("editor.metadata.done"))
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(FolioColors.accent(colorScheme))
+                }
+                .buttonStyle(.plain)
+            } else {
+                Text(settings.localized("manuscripts.title"))
+                    .font(.system(size: 32, weight: .bold))
+                    .tracking(-0.8)
+                    .foregroundStyle(FolioColors.inkPrimary(colorScheme))
+
+                Spacer()
+
+                if !poems.isEmpty {
+                    Button {
+                        isSearchFocused = false
+                        isSelecting = true
+                    } label: {
+                        Image(systemName: "checklist")
+                            .font(.system(size: 17, weight: .medium))
+                            .foregroundStyle(FolioColors.inkSecondary(colorScheme))
+                            .frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(settings.localized("manuscripts.select"))
+                }
+
                 Button {
                     createAndOpenPoem()
                 } label: {
@@ -355,13 +422,22 @@ struct ManuscriptsView: View {
                     showBatchCollectSheet = true
                 } label: {
                     Label(
-                        settings.localizedFormat("manuscripts.batch_collect", selectedPoemIDs.count),
+                        settings.localizedFormat("manuscripts.batch_collect", visibleSelectedCount),
                         systemImage: "books.vertical"
                     )
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(FolioColors.accent(colorScheme))
+                    .foregroundStyle(visibleSelectedCount == 0 ? FolioColors.inkTertiary(colorScheme) : FolioColors.accent(colorScheme))
                 }
-                .disabled(selectedPoemIDs.isEmpty)
+                .disabled(visibleSelectedCount == 0)
+
+                Spacer()
+
+                ShareLink(item: batchExportText) {
+                    Label(settings.localized("manuscripts.batch_export"), systemImage: "square.and.arrow.up")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(visibleSelectedCount == 0 ? FolioColors.inkTertiary(colorScheme) : FolioColors.inkPrimary(colorScheme))
+                }
+                .disabled(visibleSelectedCount == 0)
 
                 Spacer()
 
@@ -369,12 +445,12 @@ struct ManuscriptsView: View {
                     showBatchDeleteConfirm = true
                 } label: {
                     Label(
-                        settings.localizedFormat("manuscripts.batch_delete", selectedPoemIDs.count),
+                        settings.localizedFormat("manuscripts.batch_delete", visibleSelectedCount),
                         systemImage: "trash"
                     )
                     .font(.subheadline)
                 }
-                .disabled(selectedPoemIDs.isEmpty)
+                .disabled(visibleSelectedCount == 0)
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 12)
@@ -462,6 +538,15 @@ struct ManuscriptsView: View {
                         .foregroundStyle(FolioColors.inkSecondary(colorScheme))
                         .lineLimit(1)
                 }
+                if poem.hasThemePrompt {
+                    Text(settings.localized("theme.badge"))
+                        .font(.caption2)
+                        .foregroundStyle(FolioColors.accent(colorScheme))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(FolioColors.accent(colorScheme).opacity(0.1))
+                        .clipShape(Capsule())
+                }
             }
             .padding(.top, 2)
         }
@@ -483,12 +568,27 @@ struct ManuscriptsView: View {
         )
     }
 
-    private func toggleSelection(_ id: UUID) {
-        if let idx = selectedPoemIDs.firstIndex(of: id) {
-            selectedPoemIDs.remove(at: idx)
+    private func exitSelectionMode() {
+        isSelecting = false
+        selectedPoemIDs.removeAll()
+    }
+
+    private func toggleSelectAllVisible() {
+        if areAllVisibleSelected {
+            let visibleIDs = Set(filteredPoems.map(\.id))
+            selectedPoemIDs.removeAll { visibleIDs.contains($0) }
         } else {
-            selectedPoemIDs.append(id)
+            var updated = selectedPoemIDs
+            for poem in filteredPoems where !updated.contains(poem.id) {
+                updated.append(poem.id)
+            }
+            selectedPoemIDs = updated
         }
+    }
+
+    private func pruneInvisibleSelections() {
+        let visibleIDs = Set(filteredPoems.map(\.id))
+        selectedPoemIDs.removeAll { !visibleIDs.contains($0) }
     }
 
     private func createAndOpenPoem() {

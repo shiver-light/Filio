@@ -325,6 +325,7 @@ public struct TypesettingStyle: Codable, Equatable, Sendable {
     public var pageNumberStyle: PageNumberStyle
     public var poemStartsOnNewPage: Bool
     public var verticalPosition: PoemVerticalPosition
+    public var showThemePrompt: Bool
 
     public init(
         bookTrimSize: BookTrimSize = .a5,
@@ -347,7 +348,8 @@ public struct TypesettingStyle: Codable, Equatable, Sendable {
         pageNumberPosition: PageNumberPosition = .bottomCenter,
         pageNumberStyle: PageNumberStyle = .arabic,
         poemStartsOnNewPage: Bool = true,
-        verticalPosition: PoemVerticalPosition = .upperThird
+        verticalPosition: PoemVerticalPosition = .upperThird,
+        showThemePrompt: Bool = false
     ) {
         self.bookTrimSize = bookTrimSize
         self.fontStyle = fontStyle
@@ -370,6 +372,7 @@ public struct TypesettingStyle: Codable, Equatable, Sendable {
         self.pageNumberStyle = pageNumberStyle
         self.poemStartsOnNewPage = poemStartsOnNewPage
         self.verticalPosition = verticalPosition
+        self.showThemePrompt = showThemePrompt
     }
 
     public init(from decoder: Decoder) throws {
@@ -395,6 +398,7 @@ public struct TypesettingStyle: Codable, Equatable, Sendable {
         pageNumberStyle = try c.decodeIfPresent(PageNumberStyle.self, forKey: .pageNumberStyle) ?? .arabic
         poemStartsOnNewPage = try c.decodeIfPresent(Bool.self, forKey: .poemStartsOnNewPage) ?? true
         verticalPosition = try c.decodeIfPresent(PoemVerticalPosition.self, forKey: .verticalPosition) ?? .upperThird
+        showThemePrompt = try c.decodeIfPresent(Bool.self, forKey: .showThemePrompt) ?? false
     }
 
     public static let `default` = TypesettingStyle()
@@ -425,6 +429,10 @@ public struct EditionItemSnapshot: Codable, Equatable, Identifiable, Sendable {
     public var writtenAt: Date?
     public var imageData: Data?
     public var typesettingOverride: TypesettingStyle?
+    public var themeID: String?
+    public var themeText: String?
+    public var themeCategory: String?
+    public var themeSelectedAt: Date?
 
     public init(
         id: UUID = UUID(),
@@ -436,7 +444,11 @@ public struct EditionItemSnapshot: Codable, Equatable, Identifiable, Sendable {
         location: String = "",
         writtenAt: Date? = nil,
         imageData: Data? = nil,
-        typesettingOverride: TypesettingStyle? = nil
+        typesettingOverride: TypesettingStyle? = nil,
+        themeID: String? = nil,
+        themeText: String? = nil,
+        themeCategory: String? = nil,
+        themeSelectedAt: Date? = nil
     ) {
         self.id = id
         self.orderIndex = orderIndex
@@ -448,5 +460,9 @@ public struct EditionItemSnapshot: Codable, Equatable, Identifiable, Sendable {
         self.writtenAt = writtenAt
         self.imageData = imageData
         self.typesettingOverride = typesettingOverride
+        self.themeID = themeID
+        self.themeText = themeText
+        self.themeCategory = themeCategory
+        self.themeSelectedAt = themeSelectedAt
     }
 }

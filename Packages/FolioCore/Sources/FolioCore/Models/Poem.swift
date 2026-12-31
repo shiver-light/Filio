@@ -13,6 +13,12 @@ public final class Poem {
     public var createdAt: Date = Date()
     public var updatedAt: Date = Date()
 
+    // Optional prompted-creation snapshot metadata (preserved even if title or ThemeLibrary changes)
+    public var themeID: String?
+    public var themeText: String?
+    public var themeCategory: String?
+    public var themeSelectedAt: Date?
+
     @Relationship(deleteRule: .cascade, inverse: \PoemRevision.poem)
     public var revisions: [PoemRevision] = []
 
@@ -27,7 +33,11 @@ public final class Poem {
         location: String = "",
         writtenAt: Date = Date(),
         createdAt: Date = Date(),
-        updatedAt: Date = Date()
+        updatedAt: Date = Date(),
+        themeID: String? = nil,
+        themeText: String? = nil,
+        themeCategory: String? = nil,
+        themeSelectedAt: Date? = nil
     ) {
         self.id = id
         self.title = title
@@ -37,6 +47,14 @@ public final class Poem {
         self.writtenAt = writtenAt
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.themeID = themeID
+        self.themeText = themeText
+        self.themeCategory = themeCategory
+        self.themeSelectedAt = themeSelectedAt
+    }
+
+    public var hasThemePrompt: Bool {
+        !(themeText ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     /// True when the poem has no non-whitespace title.

@@ -89,6 +89,17 @@ struct ProfileView: View {
                             Text(settings.localized(style.localizationKey)).tag(style)
                         }
                     }
+
+                    Toggle(settings.localized("profile.prompt_creation"), isOn: Binding(
+                        get: { settings.promptCreationEnabled },
+                        set: { enabled in
+                            settings.promptCreationEnabled = enabled
+                            if let profile {
+                                profile.promptCreationEnabled = enabled
+                                try? modelContext.save()
+                            }
+                        }
+                    ))
                 }
 
                 Section(settings.localized("profile.section.appearance")) {

@@ -10,6 +10,7 @@ public final class AuthorProfile {
     public var defaultTypesettingData: Data?
     public var preferredLanguageRaw: String = AppLanguage.system.rawValue
     public var preferredAppearanceRaw: String = AppAppearance.system.rawValue
+    public var promptCreationEnabled: Bool = false
     public var updatedAt: Date = Date()
 
     public init(
@@ -20,6 +21,7 @@ public final class AuthorProfile {
         defaultTypesetting: TypesettingStyle = .default,
         preferredLanguage: AppLanguage = .system,
         preferredAppearance: AppAppearance = .system,
+        promptCreationEnabled: Bool = false,
         updatedAt: Date = Date()
     ) {
         self.id = id
@@ -29,6 +31,7 @@ public final class AuthorProfile {
         self.defaultTypesettingData = try? JSONEncoder().encode(defaultTypesetting)
         self.preferredLanguageRaw = preferredLanguage.rawValue
         self.preferredAppearanceRaw = preferredAppearance.rawValue
+        self.promptCreationEnabled = promptCreationEnabled
         self.updatedAt = updatedAt
     }
 

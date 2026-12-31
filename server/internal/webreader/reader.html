@@ -369,6 +369,7 @@
               pages.push({
                 type: 'poem',
                 title: idx === 0 ? (item.title || '无题') : '',
+                themeText: idx === 0 ? (item.themeText || '') : '',
                 epigraph: idx === 0 ? item.epigraph : '',
                 body: slice,
                 location: idx === slices.length - 1 ? item.authorLocation : '',
@@ -504,6 +505,7 @@
           inner.style.justifyContent = layout.verticalPosition === 'center' ? 'center' : 'flex-start';
           inner.innerHTML = `
             ${p.title ? `<h2 class="poem-title">${escapeHTML(p.title)}</h2>` : ''}
+            ${(layout.showThemePrompt && p.themeText) ? `<div class="epigraph">命题：${escapeHTML(p.themeText)}</div>` : ''}
             ${p.epigraph ? `<div class="epigraph">${escapeHTML(p.epigraph)}</div>` : ''}
             <pre class="poem-body">${escapeHTML(p.body)}</pre>
             ${p.location ? `<div class="meta-footer">${escapeHTML(p.location)}</div>` : ''}`;

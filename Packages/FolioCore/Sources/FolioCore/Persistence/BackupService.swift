@@ -81,6 +81,7 @@ public struct BackupAuthorProfile: Codable, Equatable, Sendable {
     public let defaultTypesettingData: Data?
     public let preferredLanguageRaw: String
     public let preferredAppearanceRaw: String
+    public let promptCreationEnabled: Bool?
     public let updatedAt: Date
 }
 
@@ -93,6 +94,10 @@ public struct BackupPoem: Codable, Equatable, Sendable {
     public let writtenAt: Date
     public let createdAt: Date
     public let updatedAt: Date
+    public let themeID: String?
+    public let themeText: String?
+    public let themeCategory: String?
+    public let themeSelectedAt: Date?
     public let revisions: [BackupPoemRevision]
 }
 
@@ -209,6 +214,7 @@ public enum BackupService {
                     defaultTypesettingData: $0.defaultTypesettingData,
                     preferredLanguageRaw: $0.preferredLanguageRaw,
                     preferredAppearanceRaw: $0.preferredAppearanceRaw,
+                    promptCreationEnabled: $0.promptCreationEnabled,
                     updatedAt: $0.updatedAt
                 )
             },
@@ -222,6 +228,10 @@ public enum BackupService {
                     writtenAt: p.writtenAt,
                     createdAt: p.createdAt,
                     updatedAt: p.updatedAt,
+                    themeID: p.themeID,
+                    themeText: p.themeText,
+                    themeCategory: p.themeCategory,
+                    themeSelectedAt: p.themeSelectedAt,
                     revisions: p.revisions.map { r in
                         BackupPoemRevision(
                             id: r.id,
@@ -373,7 +383,11 @@ public enum BackupService {
                 location: bp.location,
                 writtenAt: bp.writtenAt,
                 createdAt: bp.createdAt,
-                updatedAt: bp.updatedAt
+                updatedAt: bp.updatedAt,
+                themeID: bp.themeID,
+                themeText: bp.themeText,
+                themeCategory: bp.themeCategory,
+                themeSelectedAt: bp.themeSelectedAt
             )
             context.insert(poem)
             for br in bp.revisions {
@@ -484,6 +498,7 @@ public enum BackupService {
                 defaultFontStyle: FolioFontStyle(rawValue: firstProfile.defaultFontStyleRaw) ?? .songti,
                 preferredLanguage: AppLanguage(rawValue: firstProfile.preferredLanguageRaw) ?? .system,
                 preferredAppearance: AppAppearance(rawValue: firstProfile.preferredAppearanceRaw) ?? .system,
+                promptCreationEnabled: firstProfile.promptCreationEnabled ?? false,
                 updatedAt: firstProfile.updatedAt
             )
             profile.defaultTypesettingData = firstProfile.defaultTypesettingData

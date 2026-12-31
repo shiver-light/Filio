@@ -160,7 +160,11 @@ public struct PaginationBookInput: Sendable {
                     location: poem.location,
                     writtenAt: poem.writtenAt,
                     imageData: nil,
-                    typesettingOverride: item.typesettingOverride
+                    typesettingOverride: item.typesettingOverride,
+                    themeID: poem.themeID,
+                    themeText: poem.themeText,
+                    themeCategory: poem.themeCategory,
+                    themeSelectedAt: poem.themeSelectedAt
                 )
             } else {
                 return EditionItemSnapshot(
@@ -549,7 +553,14 @@ public enum PaginationEngine {
                 let displayTitle = item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     ? labels.untitled
                     : item.title
-                let epigraph: String? = item.epigraph.isEmpty ? nil : item.epigraph
+                var epigraphParts: [String] = []
+                if itemStyle.showThemePrompt, let theme = item.themeText, !theme.isEmpty {
+                    epigraphParts.append("命题：\(theme)")
+                }
+                if !item.epigraph.isEmpty {
+                    epigraphParts.append(item.epigraph)
+                }
+                let epigraph: String? = epigraphParts.isEmpty ? nil : epigraphParts.joined(separator: "\n")
                 let footer: String? = {
                     if !item.location.isEmpty, let date = item.writtenAt {
                         return "\(date.formatted(date: .abbreviated, time: .omitted)) · \(item.location)"

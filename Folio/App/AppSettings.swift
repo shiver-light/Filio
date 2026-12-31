@@ -9,6 +9,7 @@ final class AppSettings {
     var language: AppLanguage = .system
     var appearance: AppAppearance = .system
     var defaultFontStyle: FolioFontStyle = .songti
+    var promptCreationEnabled: Bool = false
     var serverBaseURLString: String = "https://folio-api.shiverlight.cn"
 
     func makePublicationService() -> HTTPPublicationService {
@@ -36,6 +37,7 @@ final class AppSettings {
         language = profile.preferredLanguage
         appearance = profile.preferredAppearance
         defaultFontStyle = profile.defaultFontStyle
+        promptCreationEnabled = profile.promptCreationEnabled
     }
 
     func localized(_ key: String) -> String {

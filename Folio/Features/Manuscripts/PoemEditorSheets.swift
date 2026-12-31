@@ -41,6 +41,21 @@ struct PoemMetadataSheet: View {
                     )
                 }
 
+                if poem.hasThemePrompt, let themeText = poem.themeText {
+                    Section(settings.localized("theme.metadata.section")) {
+                        HStack {
+                            Text(themeText)
+                                .foregroundStyle(FolioTheme.inkPrimary(for: colorScheme))
+                            Spacer()
+                            if let catRaw = poem.themeCategory, let cat = ThemeCategory(rawValue: catRaw) {
+                                Text(settings.localized(cat.localizationKey))
+                                    .font(.caption)
+                                    .foregroundStyle(FolioTheme.inkSecondary(for: colorScheme))
+                            }
+                        }
+                    }
+                }
+
                 Section {
                     HStack {
                         Text(settings.localizedFormat("editor.created_at", poem.createdAt.formatted(date: .abbreviated, time: .shortened)))

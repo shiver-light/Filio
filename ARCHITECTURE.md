@@ -158,7 +158,7 @@
 
 ## 4. 关键服务与接口设计
 
-- **`PoemService` & `PoemImportParser` / `PoemImportService`**：负责手稿搜索与筛选、`PoemRevision` 自动/手动快照记录与安全恢复、手稿删除时对关联 `CollectionItem` 的级联清理与重排；`PoemImportParser` 提供纯确定性规则解析（支持 `《》`/`〈〉`/`︽︾` 独占行标题、Markdown `#`/`##`、自定义分隔符与手动拆分，UTF-8/UTF-16 BOM 解码与换行归一化，不误拆正文引用），`PoemImportService` 支持重复检测、事务性批量写入（含 500+ 首导入性能）与整批撤销。
+- **`PoemService` & `PoemImportParser` / `PoemImportService` & `ThemeSelectionService`**：负责手稿搜索与筛选（含原始命题文本）、`PoemRevision` 自动/手动快照记录与安全恢复、手稿删除时对关联 `CollectionItem` 的级联清理与重排；`PoemImportParser` 提供纯确定性规则解析；`ThemeLibrary`（内置 1011 个原创中文创作主题，覆盖 11 类）与 `ThemeSelectionService` 提供本地离线、单次创作不重复、历史主题降权且耗尽自动洗牌的命题抽取。
 - **`CollectionService`**：负责诗集创建、元数据更新、深拷贝复制、批量收入手稿、各类前后文/章节/插页/空白页节点维护、拖动排序、跨章节移动与实时目录（`TableOfContentsEntry`）生成。
 - **`BookLayoutEngine`、`PaginationEngine` & `ReadingProgressService`**：基于 CoreText（`CTFramesetter`）与 `PaginationBookInput` 值类型输入，实现独立于 SwiftUI 视图的精确分页计算（固定 `BookTrimSize` 物理规格、中英文独立字体、段间距、多种页码格式、诗节感知断页、单节点局部覆盖、两遍扫描目录页码），`BookLayoutEngine` 提供 `NSCache` 布局缓存与 `layoutAsync` 后台计算；详述见 [LAYOUT_ENGINE.md](file:///Users/raymond/src/folio/LAYOUT_ENGINE.md)。
 - **`DesignPresetService`**：持久化与复用装帧方案（`DesignPreset`），支持跨诗集一键应用封面与排版配置。

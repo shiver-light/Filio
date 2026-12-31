@@ -80,7 +80,8 @@ public enum PoemService {
             poem.title.lowercased().contains(lowered) ||
             poem.body.lowercased().contains(lowered) ||
             poem.epigraph.lowercased().contains(lowered) ||
-            poem.location.lowercased().contains(lowered)
+            poem.location.lowercased().contains(lowered) ||
+            (poem.themeText?.lowercased().contains(lowered) ?? false)
         }
     }
 

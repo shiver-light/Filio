@@ -32,6 +32,10 @@ struct CollectionDetailView: View {
     @State private var showDeleteConfirm = false
     @State private var showSelectPoems = false
     @State private var editingNode: CollectionItem?
+    @State private var overridePoemNode: CollectionItem?
+    @State private var newPoemForCollection: Poem?
+    @State private var isBatchSelecting = false
+    @State private var selectedNodeIDs: Set<UUID> = []
 
     private var tocEntries: [TableOfContentsEntry] {
         CollectionService.generateTableOfContents(
@@ -172,23 +176,16 @@ struct CollectionDetailView: View {
             CollectionMetadataSheet(collection: collection)
         }
         .sheet(isPresented: $showCoverEditor) {
-            CoverEditorView(collection: collection)
+            BookDesignStudioView(collection: collection, initialCategory: .cover)
         }
         .sheet(isPresented: $showTypesettingEditor) {
-            TypesettingEditorView(collection: collection)
+            BookDesignStudioView(collection: collection, initialCategory: .paper)
         }
         .sheet(isPresented: $showEditions) {
             EditionListView(collection: collection)
         }
         .sheet(isPresented: $showPDFExport) {
-            PDFExportSheet(
-                input: PaginationBookInput(
-                    collection: collection,
-                    untitledLabel: settings.localized("manuscripts.untitled")
-                ),
-                defaultFileName: collection.title.isEmpty ? "Folio" : collection.title,
-                recordKind: .pdfCollection
-            )
+            CollectionShareSheet(collection: collection)
         }
         .navigationDestination(isPresented: $showReader) {
             BookReaderView(collection: collection)
@@ -204,6 +201,12 @@ struct CollectionDetailView: View {
         }
         .sheet(item: $editingNode) { node in
             CollectionNodeEditorSheet(node: node)
+        }
+        .sheet(item: $overridePoemNode) { node in
+            PoemNodeOverrideSheet(node: node)
+        }
+        .navigationDestination(item: $newPoemForCollection) { poem in
+            PoemEditorView(poem: poem, isNewDraft: false)
         }
         .alert(settings.localized("bookshelf.delete.confirm.title"), isPresented: $showDeleteConfirm) {
             Button(settings.localized("bookshelf.delete"), role: .destructive) {
@@ -369,7 +372,13 @@ struct CollectionDetailView: View {
                                 }
                             }
                             .contextMenu {
-                                if item.kind != .poem && item.kind != .blankPage {
+                                if item.kind == .poem {
+                                    Button {
+                                        overridePoemNode = item
+                                    } label: {
+                                        Label(settings.localized("collection.arrange.poem_override"), systemImage: "quote.opening")
+                                    }
+                                } else if item.kind != .blankPage {
                                     Button {
                                         editingNode = item
                                     } label: {
@@ -407,7 +416,54 @@ struct CollectionDetailView: View {
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
                 .environment(\.editMode, .constant(.active))
+
+                if isBatchSelecting {
+                    batchArrangeBar
+                }
             }
+        }
+    }
+
+    private var batchArrangeBar: some View {
+        let selectedItems = collection.sortedItems.filter { selectedNodeIDs.contains($0.id) }
+        let chapters = CollectionService.chapters(in: collection)
+        return VStack(spacing: 0) {
+            FolioHairline()
+            HStack(spacing: 16) {
+                if !chapters.isEmpty {
+                    Menu(settings.localized("collection.arrange.move_to_chapter")) {
+                        Button(settings.localized("collection.arrange.top_level")) {
+                            CollectionService.moveNodes(selectedItems, toChapter: nil, in: collection, in: modelContext)
+                            selectedNodeIDs.removeAll()
+                            isBatchSelecting = false
+                        }
+                        ForEach(chapters) { ch in
+                            Button(ch.title.isEmpty ? settings.localized("node.kind.chapter") : ch.title) {
+                                CollectionService.moveNodes(selectedItems, toChapter: ch, in: collection, in: modelContext)
+                                selectedNodeIDs.removeAll()
+                                isBatchSelecting = false
+                            }
+                        }
+                    }
+                    .font(.subheadline)
+                    .disabled(selectedNodeIDs.isEmpty)
+                }
+
+                Spacer()
+
+                Button(role: .destructive) {
+                    CollectionService.removeNodes(selectedItems, from: collection, in: modelContext)
+                    selectedNodeIDs.removeAll()
+                    isBatchSelecting = false
+                } label: {
+                    Text(settings.localizedFormat("collection.arrange.batch_remove", selectedNodeIDs.count))
+                        .font(.subheadline)
+                }
+                .disabled(selectedNodeIDs.isEmpty)
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .background(FolioColors.paper(colorScheme))
         }
     }
 
@@ -424,9 +480,29 @@ struct CollectionDetailView: View {
 
             Spacer()
 
+            if !collection.items.isEmpty {
+                Button {
+                    isBatchSelecting.toggle()
+                    if !isBatchSelecting { selectedNodeIDs.removeAll() }
+                } label: {
+                    Text(settings.localized(isBatchSelecting ? "editor.metadata.done" : "manuscripts.select"))
+                        .font(.subheadline)
+                        .foregroundStyle(FolioColors.accent(colorScheme))
+                }
+                .buttonStyle(.plain)
+            }
+
             Menu {
+                Button(settings.localized("collection.arrange.new_poem")) {
+                    let poem = Poem()
+                    modelContext.insert(poem)
+                    PoemService.addPoem(poem, to: collection, in: modelContext)
+                    newPoemForCollection = poem
+                }
+                Divider()
                 ForEach([
                     CollectionItemKind.chapter,
+                    .titlePage,
                     .preface,
                     .dedication,
                     .imageInsert,
@@ -455,6 +531,15 @@ struct CollectionDetailView: View {
 
     private func arrangeRow(for item: CollectionItem) -> some View {
         HStack(spacing: 12) {
+            if isBatchSelecting {
+                Image(systemName: selectedNodeIDs.contains(item.id) ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(
+                        selectedNodeIDs.contains(item.id)
+                        ? FolioColors.accent(colorScheme)
+                        : FolioColors.inkTertiary(colorScheme)
+                    )
+            }
+
             nodeBadge(for: item.kind)
 
             VStack(alignment: .leading, spacing: 3) {
@@ -479,7 +564,15 @@ struct CollectionDetailView: View {
         }
         .contentShape(Rectangle())
         .onTapGesture {
-            if item.kind != .poem {
+            if isBatchSelecting {
+                if selectedNodeIDs.contains(item.id) {
+                    selectedNodeIDs.remove(item.id)
+                } else {
+                    selectedNodeIDs.insert(item.id)
+                }
+            } else if item.kind == .poem {
+                overridePoemNode = item
+            } else {
                 editingNode = item
             }
         }
@@ -506,7 +599,7 @@ struct CollectionDetailView: View {
                 : raw
         case .chapter:
             return item.title.isEmpty ? settings.localized("node.kind.chapter") : item.title
-        case .preface, .dedication, .afterword, .imageInsert, .blankPage:
+        case .titlePage, .preface, .dedication, .afterword, .imageInsert, .blankPage:
             return item.title.isEmpty ? settings.localized("node.kind.\(item.kind.rawValue)") : item.title
         }
     }
@@ -636,7 +729,7 @@ struct CollectionDetailView: View {
                 }
             }
 
-        case .preface, .dedication, .afterword:
+        case .titlePage, .preface, .dedication, .afterword:
             VStack(alignment: .leading, spacing: 12) {
                 Text(item.title.isEmpty ? settings.localized("node.kind.\(item.kind.rawValue)") : item.title)
                     .font(FolioTheme.font(.songti, size: 18, weight: .medium))

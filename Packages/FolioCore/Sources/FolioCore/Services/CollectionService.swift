@@ -29,8 +29,47 @@ public struct TableOfContentsEntry: Identifiable, Equatable, Sendable {
     }
 }
 
+/// Bookshelf sort options.
+public enum CollectionSortOrder: String, CaseIterable, Identifiable, Sendable {
+    case updatedAt
+    case createdAt
+    case custom
+
+    public var id: String { rawValue }
+}
+
 /// Business logic for poetry collection management, content arrangement, and TOC generation.
 public enum CollectionService {
+    public static func sortCollections(_ collections: [Collection], by order: CollectionSortOrder) -> [Collection] {
+        switch order {
+        case .updatedAt:
+            return collections.sorted { $0.updatedAt > $1.updatedAt }
+        case .createdAt:
+            return collections.sorted { $0.createdAt > $1.createdAt }
+        case .custom:
+            return collections.sorted {
+                if $0.sortOrder == $1.sortOrder {
+                    return $0.updatedAt > $1.updatedAt
+                }
+                return $0.sortOrder < $1.sortOrder
+            }
+        }
+    }
+
+    @MainActor
+    public static func moveCollections(
+        _ collections: [Collection],
+        fromOffsets: IndexSet,
+        toOffset: Int,
+        in context: ModelContext
+    ) {
+        var ordered = sortCollections(collections, by: .custom)
+        ordered.move(fromOffsets: fromOffsets, toOffset: toOffset)
+        for (idx, col) in ordered.enumerated() {
+            col.sortOrder = idx
+        }
+        try? context.save()
+    }
     @discardableResult
     @MainActor
     public static func createCollection(
@@ -97,6 +136,7 @@ public enum CollectionService {
                 kind: item.kind,
                 title: item.title,
                 textContent: item.textContent,
+                epigraphOverride: item.epigraphOverride,
                 imageData: item.imageData,
                 typesettingOverride: item.typesettingOverride,
                 poem: item.poem,
@@ -209,6 +249,36 @@ public enum CollectionService {
         reindex(collection)
         collection.updatedAt = Date()
         try? context.save()
+    }
+
+    /// Batch-removes multiple nodes from a collection without deleting any referenced Poem manuscripts.
+    @MainActor
+    public static func removeNodes(
+        _ items: [CollectionItem],
+        from collection: Collection,
+        in context: ModelContext
+    ) {
+        let removeIDs = Set(items.map(\.id))
+        collection.items.removeAll { removeIDs.contains($0.id) }
+        for item in items {
+            context.delete(item)
+        }
+        reindex(collection)
+        collection.updatedAt = Date()
+        try? context.save()
+    }
+
+    /// Batch-moves multiple non-chapter nodes into a target chapter (or top-level when nil).
+    @MainActor
+    public static func moveNodes(
+        _ items: [CollectionItem],
+        toChapter targetChapter: CollectionItem?,
+        in collection: Collection,
+        in context: ModelContext
+    ) {
+        for item in items where item.kind != .chapter {
+            moveNode(item, toChapter: targetChapter, in: collection, in: context)
+        }
     }
 
     /// Reorders nodes in a collection using SwiftUI List IndexSet semantics.
@@ -341,7 +411,7 @@ public enum CollectionService {
                     indentLevel: 0,
                     orderIndex: item.orderIndex
                 ))
-            case .imageInsert, .blankPage:
+            case .titlePage, .imageInsert, .blankPage:
                 break
             }
         }

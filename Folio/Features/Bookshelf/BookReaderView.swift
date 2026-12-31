@@ -21,6 +21,8 @@ struct BookReaderView: View {
 
     @AppStorage("reader.darkMode") private var darkReadingMode: Bool = false
     @AppStorage("reader.fontScale") private var fontScale: Double = 1.0
+    @State private var zoomScale: CGFloat = 1.0
+    @GestureState private var gestureZoom: CGFloat = 1.0
 
     init(collection: Collection) {
         self.collection = collection
@@ -97,13 +99,10 @@ struct BookReaderView: View {
     var body: some View {
         GeometryReader { geo in
             let isTwoPageSpread = geo.size.width >= 760
-            let singlePageSize = isTwoPageSpread
-                ? CGSize(width: geo.size.width / 2, height: geo.size.height)
-                : geo.size
-
-            let paginated = PaginationEngine.paginate(
+            // Always paginate using the book's fixed physical BookTrimSize so page breaks & TOC match across all devices.
+            let paginated = BookLayoutEngine.shared.layout(
                 input: makeBookInput(),
-                pageSize: singlePageSize,
+                pageSize: bookTypesettingStyle.bookTrimSize.pointSize,
                 readerPreferences: readerPreferences,
                 labels: PaginationLabels(
                     untitled: settings.localized("manuscripts.untitled"),
@@ -114,6 +113,10 @@ struct BookReaderView: View {
                     chapterFormat: settings.localized("toc.chapter_prefix")
                 )
             )
+            let trimSize = bookTypesettingStyle.bookTrimSize.pointSize
+            let singlePageWidth = isTwoPageSpread ? geo.size.width / 2 : geo.size.width
+            let fitScale = min(singlePageWidth / trimSize.width, geo.size.height / trimSize.height)
+            let renderedPageSize = CGSize(width: trimSize.width * fitScale, height: trimSize.height * fitScale)
             let totalPages = max(1, paginated.pages.count)
             let spreadCount = isTwoPageSpread ? max(1, Int(ceil(Double(totalPages) / 2.0))) : totalPages
 
@@ -147,11 +150,11 @@ struct BookReaderView: View {
                                         jumpToPage(entry.pageIndex)
                                     }
                                 )
-                                .frame(width: singlePageSize.width)
+                                .frame(width: renderedPageSize.width, height: renderedPageSize.height)
 
                                 Rectangle()
                                     .fill(Color.black.opacity(darkReadingMode ? 0.35 : 0.08))
-                                    .frame(width: 1)
+                                    .frame(width: 1, height: renderedPageSize.height)
 
                                 if rightIdx < totalPages {
                                     BookPageView(
@@ -169,10 +172,10 @@ struct BookReaderView: View {
                                             jumpToPage(entry.pageIndex)
                                         }
                                     )
-                                    .frame(width: singlePageSize.width)
+                                    .frame(width: renderedPageSize.width, height: renderedPageSize.height)
                                 } else {
                                     (darkReadingMode ? Color(hex: "#161614") : Color(hex: bookTypesettingStyle.paperColorHex))
-                                        .frame(width: singlePageSize.width)
+                                        .frame(width: renderedPageSize.width, height: renderedPageSize.height)
                                 }
                             }
                             .tag(spreadIdx)
@@ -198,6 +201,7 @@ struct BookReaderView: View {
                                     jumpToPage(entry.pageIndex)
                                 }
                             )
+                            .frame(width: renderedPageSize.width, height: renderedPageSize.height)
                             .tag(page.id)
                             .contentShape(Rectangle())
                             .onTapGesture {
@@ -207,6 +211,16 @@ struct BookReaderView: View {
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
+                .scaleEffect(max(1.0, min(2.2, zoomScale * gestureZoom)))
+                .gesture(
+                    MagnificationGesture()
+                        .updating($gestureZoom) { value, state, _ in
+                            state = value
+                        }
+                        .onEnded { value in
+                            zoomScale = max(1.0, min(2.2, zoomScale * value))
+                        }
+                )
                 .ignoresSafeArea()
                 .onAppear {
                     if !hasRestoredProgress {

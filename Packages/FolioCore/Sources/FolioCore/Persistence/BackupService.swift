@@ -114,6 +114,7 @@ public struct BackupCollection: Codable, Equatable, Sendable {
     public let summary: String
     public let versionLabel: String
     public let ownershipRaw: String
+    public let sortOrder: Int?
     public let createdAt: Date
     public let updatedAt: Date
     public let coverStyleData: Data
@@ -128,6 +129,7 @@ public struct BackupCollectionItem: Codable, Equatable, Sendable {
     public let kindRaw: String
     public let title: String
     public let textContent: String
+    public let epigraphOverride: String?
     public let imageData: Data?
     public let typesettingOverrideData: Data?
     public let poemId: UUID?
@@ -242,6 +244,7 @@ public enum BackupService {
                     summary: c.summary,
                     versionLabel: c.versionLabel,
                     ownershipRaw: c.ownershipRaw,
+                    sortOrder: c.sortOrder,
                     createdAt: c.createdAt,
                     updatedAt: c.updatedAt,
                     coverStyleData: c.coverStyleData,
@@ -253,6 +256,7 @@ public enum BackupService {
                             kindRaw: item.kindRaw,
                             title: item.title,
                             textContent: item.textContent,
+                            epigraphOverride: item.epigraphOverride,
                             imageData: item.imageData,
                             typesettingOverrideData: item.typesettingOverrideData,
                             poemId: item.poem?.id
@@ -407,6 +411,7 @@ public enum BackupService {
                 createdAt: bc.createdAt,
                 updatedAt: bc.updatedAt
             )
+            collection.sortOrder = bc.sortOrder ?? 0
             collection.coverStyleData = bc.coverStyleData
             collection.typesettingStyleData = bc.typesettingStyleData
             context.insert(collection)
@@ -418,6 +423,7 @@ public enum BackupService {
                     kind: CollectionItemKind(rawValue: bi.kindRaw) ?? .poem,
                     title: bi.title,
                     textContent: bi.textContent,
+                    epigraphOverride: bi.epigraphOverride ?? "",
                     imageData: bi.imageData,
                     poem: bi.poemId.flatMap { poemMap[$0] },
                     collection: collection

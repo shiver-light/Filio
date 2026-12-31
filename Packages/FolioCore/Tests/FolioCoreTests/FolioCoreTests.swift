@@ -544,4 +544,184 @@ final class FolioCoreTests: XCTestCase {
         XCTAssertTrue(diff.contains { $0.kind == .added && $0.text == "新增第四行" })
         XCTAssertTrue(diff.contains { $0.kind == .unchanged && $0.text == "第一行" })
     }
+
+    func testCollectionSortTitlePageEpigraphOverrideAndBatchOps() throws {
+        let now = Date()
+        let c1 = CollectionService.createCollection(title: "甲集", in: context)
+        c1.createdAt = now.addingTimeInterval(-100)
+        c1.updatedAt = now.addingTimeInterval(-10)
+        c1.sortOrder = 1
+
+        let c2 = CollectionService.createCollection(title: "乙集", in: context)
+        c2.createdAt = now.addingTimeInterval(-200)
+        c2.updatedAt = now
+        c2.sortOrder = 0
+
+        XCTAssertEqual(CollectionService.sortCollections([c1, c2], by: .updatedAt).map(\.id), [c2.id, c1.id])
+        XCTAssertEqual(CollectionService.sortCollections([c1, c2], by: .createdAt).map(\.id), [c1.id, c2.id])
+        XCTAssertEqual(CollectionService.sortCollections([c1, c2], by: .custom).map(\.id), [c2.id, c1.id])
+
+        // TitlePage + EpigraphOverride + Batch move/remove
+        let p1 = Poem(title: "诗一", body: "正文一", epigraph: "原题记")
+        let p2 = Poem(title: "诗二", body: "正文二")
+        context.insert(p1)
+        context.insert(p2)
+
+        CollectionService.addNode(kind: .titlePage, title: "扉页", to: c1, in: context)
+        let ch = CollectionService.addNode(kind: .chapter, title: "卷一", to: c1, in: context)
+        CollectionService.addPoems([p1, p2], to: c1, in: context)
+
+        let p1Node = try XCTUnwrap(c1.sortedItems.first(where: { $0.poem?.id == p1.id }))
+        let p2Node = try XCTUnwrap(c1.sortedItems.first(where: { $0.poem?.id == p2.id }))
+        p1Node.epigraphOverride = "诗集专用题记"
+
+        // Verify original Poem.epigraph is untouched while PaginationBookInput uses override
+        XCTAssertEqual(p1.epigraph, "原题记")
+        let pageInput = PaginationBookInput(collection: c1, untitledLabel: "无题")
+        XCTAssertEqual(pageInput.items.first(where: { $0.id == p1Node.id })?.epigraph, "诗集专用题记")
+
+        // Batch move & batch remove without deleting Poems
+        CollectionService.moveNodes([p1Node, p2Node], toChapter: ch, in: c1, in: context)
+        CollectionService.removeNodes([p1Node, p2Node], from: c1, in: context)
+        XCTAssertEqual(c1.sortedItems.map(\.kind), [.titlePage, .chapter])
+        XCTAssertEqual(((try? context.fetch(FetchDescriptor<Poem>())) ?? []).count, 2)
+    }
+
+    func testBookTrimSizePageNumbersLayoutCacheAndDesignPresets() async throws {
+        XCTAssertEqual(PageNumberStyle.arabic.format(4), "4")
+        XCTAssertEqual(PageNumberStyle.padded.format(4), "04")
+        XCTAssertEqual(PageNumberStyle.roman.format(4), "IV")
+
+        XCTAssertEqual(BookTrimSize.a5.pointSize, CGSize(width: 420, height: 595))
+        XCTAssertEqual(BookTrimSize.b6.pointSize, CGSize(width: 354, height: 499))
+        XCTAssertEqual(BookTrimSize.square.pointSize, CGSize(width: 480, height: 480))
+
+        // Save and apply DesignPreset
+        let defaults = UserDefaults(suiteName: "FolioPresetTest")!
+        defaults.removePersistentDomain(forName: "FolioPresetTest")
+        var style = TypesettingStyle.default
+        style.bookTrimSize = .b6
+        style.pageNumberStyle = .roman
+        style.paragraphSpacing = 18
+        let cover = CoverStyle.preset(for: .traditionalLiterary)
+
+        let preset = DesignPresetService.savePreset(
+            name: "传统竖排 B6",
+            coverStyle: cover,
+            typesettingStyle: style,
+            userDefaults: defaults
+        )
+        let col = CollectionService.createCollection(title: "测试诗集", in: context)
+        DesignPresetService.applyPreset(preset, to: col, in: context)
+        XCTAssertEqual(col.typesettingStyle.bookTrimSize, .b6)
+        XCTAssertEqual(col.typesettingStyle.pageNumberStyle, .roman)
+        XCTAssertEqual(col.coverStyle.template, .traditionalLiterary)
+
+        // BookLayoutEngine async + cache consistency
+        let poem = Poem(title: "Test", body: "中文与 English mixed line\n\nSecond stanza")
+        context.insert(poem)
+        CollectionService.addPoems([poem], to: col, in: context)
+
+        let engine = BookLayoutEngine()
+        let input = PaginationBookInput(collection: col, untitledLabel: "无题")
+        let first = await engine.layoutAsync(input: input)
+        let second = engine.layout(input: input)
+        XCTAssertEqual(first.pages.count, second.pages.count)
+        XCTAssertEqual(first.tocEntries, second.tocEntries)
+        XCTAssertEqual(first.trimSize, .b6)
+    }
+
+    func testEPUBExportAndPDFOutlineBookmarks() async throws {
+        let poem = Poem(title: "夜行船", body: "  灯影在水面摇晃\n\n  Midnight waves.")
+        context.insert(poem)
+        let col = CollectionService.createCollection(title: "江南集", authorName: "林默", in: context)
+        CollectionService.addNode(kind: .preface, title: "序", textContent: "写于秋夜", to: col, in: context)
+        CollectionService.addNode(kind: .chapter, title: "卷一", to: col, in: context)
+        CollectionService.addPoems([poem], to: col, in: context)
+
+        let edition = EditionService.finalizeEdition(from: col, versionNumber: "v1.0", in: context)
+        let gift = EditionService.createGiftEdition(for: edition, recipientName: "友人", dedicationMessage: "秋安", in: context)
+
+        let input = PaginationBookInput(edition: edition, giftEdition: gift, giftTitleLabel: "专属题赠")
+        let pdfResult = try await PDFExportService.exportPDF(
+            input: input,
+            fileName: "Sample-Folio",
+            in: context
+        )
+        let pdfDoc = try XCTUnwrap(PDFDocument(url: pdfResult.fileURL))
+        let tocAnnotationsCount = (0..<pdfDoc.pageCount)
+            .compactMap { pdfDoc.page(at: $0)?.annotations.count }
+            .reduce(0, +)
+        XCTAssertGreaterThan(tocAnnotationsCount, 0, "PDF TOC rows should have clickable link destinations")
+
+        let epubResult = try await EPUBExportService.exportEPUB(
+            input: input,
+            fileName: "Sample-Folio",
+            in: context
+        )
+        XCTAssertGreaterThan(epubResult.fileSizeBytes, 500)
+        let epubData = try Data(contentsOf: epubResult.fileURL)
+        // Verify ZIP magic header (PK\x03\x04) and mimetype entry at start
+        XCTAssertEqual(epubData.prefix(4), Data([0x50, 0x4B, 0x03, 0x04]))
+        let epubString = String(decoding: epubData, as: UTF8.self)
+        XCTAssertTrue(epubString.contains("application/epub+zip"))
+        XCTAssertTrue(epubString.contains("OEBPS/content.opf"))
+        XCTAssertTrue(epubString.contains("OEBPS/nav.xhtml"))
+        XCTAssertTrue(epubString.contains("  灯影在水面摇晃"))
+    }
+
+    func testFullV1EndToEndWorkflow() async throws {
+        // 1. Author + Poems with whitespace/indentation
+        let profile = FolioModelContainer.ensureAuthorProfile(in: context)
+        profile.penName = "林默"
+        let p1 = Poem(title: "冬夜", body: "  雪落在窗台\n\n    四格缩进")
+        let p2 = Poem(title: "", body: "Untitled spring line")
+        context.insert(p1)
+        context.insert(p2)
+        PoemService.recordRevisionIfNeeded(for: p1, note: "初稿", force: true, in: context)
+
+        // 2. Collection + Arrange + Cover + Typesetting (A5)
+        let col = CollectionService.createCollection(title: "冬与春", authorName: "林默", in: context)
+        col.coverStyle = CoverStyle.preset(for: .traditionalLiterary)
+        col.coverStyle.backCoverNote = "私人诗选"
+        var ts = TypesettingStyle.default
+        ts.bookTrimSize = .a5
+        ts.pageNumberStyle = .padded
+        col.typesettingStyle = ts
+
+        CollectionService.addNode(kind: .preface, title: "序", textContent: "写于岁末", to: col, in: context)
+        CollectionService.addNode(kind: .chapter, title: "卷一", to: col, in: context)
+        CollectionService.addPoems([p1, p2], to: col, in: context)
+
+        // 3. Layout & Reading Progress
+        let paginated = await BookLayoutEngine.shared.layoutAsync(
+            input: PaginationBookInput(collection: col, untitledLabel: "无题")
+        )
+        XCTAssertGreaterThanOrEqual(paginated.pages.count, 7)
+        let progressKey = ReadingProgressService.targetKey(for: col.id)
+        ReadingProgressService.saveProgress(targetKey: progressKey, currentPageIndex: 4, totalPages: paginated.pages.count, in: context)
+
+        // 4. Finalize Edition + Gift Edition
+        let v1 = EditionService.finalizeEdition(from: col, versionNumber: "v1.0", in: context)
+        let gift = EditionService.createGiftEdition(for: v1, recipientName: "故人", dedicationMessage: "展卷如晤", in: context)
+
+        // 5. Export PDF & EPUB
+        let giftInput = PaginationBookInput(edition: v1, giftEdition: gift, giftTitleLabel: "专属题赠")
+        let pdf = try await PDFExportService.exportPDF(input: giftInput, fileName: "E2E-V1", recordKind: .giftPDF, in: context)
+        let epub = try await EPUBExportService.exportEPUB(input: giftInput, fileName: "E2E-V1", in: context)
+        XCTAssertGreaterThan(pdf.fileSizeBytes, 0)
+        XCTAssertGreaterThan(epub.fileSizeBytes, 0)
+
+        // 6. Backup & Full Overwrite Restore into fresh container
+        let backup = try BackupService.exportBackupData(in: context)
+        let freshContainer = try FolioModelContainer.makeContainer(inMemory: true)
+        let freshCtx = freshContainer.mainContext
+        let summary = try BackupService.restoreBackup(from: backup, mode: .overwrite, in: freshCtx)
+        XCTAssertEqual(summary.poemsRestored, 2)
+        XCTAssertEqual(summary.collectionsRestored, 1)
+        XCTAssertEqual(summary.editionsRestored, 1)
+
+        let restoredProgress = ReadingProgressService.loadProgress(for: progressKey, in: freshCtx)
+        XCTAssertEqual(restoredProgress?.currentPageIndex, 4)
+    }
 }

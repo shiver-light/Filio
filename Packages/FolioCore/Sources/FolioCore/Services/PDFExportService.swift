@@ -2,6 +2,7 @@ import Foundation
 import CoreGraphics
 import CoreText
 import ImageIO
+import PDFKit
 import SwiftData
 #if canImport(UIKit)
 import UIKit
@@ -128,6 +129,10 @@ public enum PDFExportService {
                 labels: labels,
                 coverImageProvider: coverImageProvider
             )
+            // Register named PDF destinations for every item on this page so TOC rows are clickable
+            for itemID in page.itemIDs {
+                pdfContext.addDestination(itemID.uuidString as CFString, at: CGPoint(x: 0, y: pageSize.height))
+            }
             pdfContext.endPDFPage()
 
             progress?(Double(idx + 1) / Double(total))
@@ -342,6 +347,8 @@ public enum PDFExportService {
                     alignment: .trailing,
                     colorHex: style.textColorHex
                 )
+                let rowRect = CGRect(x: style.leadingMargin, y: cursorY - rowH, width: contentWidth, height: rowH)
+                ctx.setDestination(entry.itemId.uuidString as CFString, for: rowRect)
                 cursorY -= 30
             }
 
@@ -469,10 +476,23 @@ public enum PDFExportService {
         case let .blankPage(style):
             fillRect(fullRect, hex: style.paperColorHex, in: ctx)
 
-        case let .backCover(title, author):
+        case let .backCover(title, author, note):
             fillRect(fullRect, hex: input.typesettingStyle.paperColorHex, in: ctx)
             let margin = input.typesettingStyle.leadingMargin
             let width = pageSize.width - margin * 2
+            if !note.isEmpty {
+                drawText(
+                    note,
+                    in: CGRect(x: margin + 20, y: pageSize.height * 0.54, width: width - 40, height: 80),
+                    ctx: ctx,
+                    fontStyle: input.typesettingStyle.fontStyle,
+                    fontSize: 12,
+                    lineSpacing: 5,
+                    letterSpacing: 0.4,
+                    alignment: .center,
+                    colorHex: input.typesettingStyle.textColorHex
+                )
+            }
             if !title.isEmpty {
                 drawText(
                     title,
@@ -523,7 +543,7 @@ public enum PDFExportService {
             align = .trailing
         }
         drawText(
-            "\(number)",
+            style.pageNumberStyle.format(number),
             in: rect,
             ctx: ctx,
             fontStyle: .systemSans,

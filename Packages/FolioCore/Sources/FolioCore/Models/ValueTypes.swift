@@ -81,6 +81,98 @@ public enum PageNumberPosition: String, Codable, CaseIterable, Identifiable, Sen
     public var id: String { rawValue }
 }
 
+/// Display format for interior page numbers.
+public enum PageNumberStyle: String, Codable, CaseIterable, Identifiable, Sendable {
+    case arabic      // 1, 2, 3
+    case padded      // 01, 02, 03
+    case roman       // I, II, III
+
+    public var id: String { rawValue }
+
+    public func format(_ number: Int) -> String {
+        switch self {
+        case .arabic: return "\(number)"
+        case .padded: return String(format: "%02d", number)
+        case .roman: return Self.toRoman(number)
+        }
+    }
+
+    private static func toRoman(_ number: Int) -> String {
+        guard number > 0 && number < 4000 else { return "\(number)" }
+        let table: [(Int, String)] = [
+            (1000, "M"), (900, "CM"), (500, "D"), (400, "CD"),
+            (100, "C"), (90, "XC"), (50, "L"), (40, "XL"),
+            (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")
+        ]
+        var n = number
+        var out = ""
+        for (value, symbol) in table {
+            while n >= value {
+                out += symbol
+                n -= value
+            }
+        }
+        return out
+    }
+}
+
+/// Physical book trim size specification, independent of device screen dimensions.
+public enum BookTrimSize: Codable, Equatable, Hashable, Sendable {
+    case a5
+    case a4
+    case b6
+    case square
+    case custom(width: Double, height: Double)
+
+    public var pointSize: CGSize {
+        switch self {
+        case .a5: return CGSize(width: 420, height: 595)
+        case .a4: return CGSize(width: 595, height: 842)
+        case .b6: return CGSize(width: 354, height: 499)
+        case .square: return CGSize(width: 480, height: 480)
+        case .custom(let w, let h): return CGSize(width: max(260, w), height: max(260, h))
+        }
+    }
+
+    public var aspectRatio: Double {
+        let s = pointSize
+        return s.width / max(1, s.height)
+    }
+
+    public var presetKey: String {
+        switch self {
+        case .a5: return "a5"
+        case .a4: return "a4"
+        case .b6: return "b6"
+        case .square: return "square"
+        case .custom: return "custom"
+        }
+    }
+}
+
+/// Reusable saved binding/typesetting preset that can be applied across collections.
+public struct DesignPreset: Codable, Equatable, Identifiable, Sendable {
+    public var id: UUID
+    public var name: String
+    public var coverStyle: CoverStyle
+    public var typesettingStyle: TypesettingStyle
+    public var createdAt: Date
+
+    public init(
+        id: UUID = UUID(),
+        name: String,
+        coverStyle: CoverStyle,
+        typesettingStyle: TypesettingStyle,
+        createdAt: Date = Date()
+    ) {
+        self.id = id
+        self.name = name
+        self.coverStyle = coverStyle
+        self.typesettingStyle = typesettingStyle
+        self.createdAt = createdAt
+    }
+}
+
 /// Bookshelf ownership category.
 public enum CollectionOwnership: String, Codable, CaseIterable, Identifiable, Sendable {
     case mine
@@ -91,6 +183,7 @@ public enum CollectionOwnership: String, Codable, CaseIterable, Identifiable, Se
 
 /// Node types inside a poetry collection.
 public enum CollectionItemKind: String, Codable, CaseIterable, Identifiable, Sendable {
+    case titlePage
     case preface
     case chapter
     case poem
@@ -105,6 +198,7 @@ public enum CollectionItemKind: String, Codable, CaseIterable, Identifiable, Sen
 /// Export record categories.
 public enum ExportKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case pdfCollection
+    case epubCollection
     case poemImage
     case giftPDF
     case backupJSON
@@ -129,6 +223,7 @@ public struct CoverStyle: Codable, Equatable, Sendable {
     public var letterSpacing: Double
     public var textAlignment: FolioTextAlignment
     public var verticalPosition: CoverTextPosition
+    public var backCoverNote: String
 
     public init(
         template: CoverTemplate = .minimalPaper,
@@ -145,7 +240,8 @@ public struct CoverStyle: Codable, Equatable, Sendable {
         authorFontSize: Double = 13,
         letterSpacing: Double = 1.0,
         textAlignment: FolioTextAlignment = .center,
-        verticalPosition: CoverTextPosition = .center
+        verticalPosition: CoverTextPosition = .center,
+        backCoverNote: String = ""
     ) {
         self.template = template
         self.backgroundColorHex = backgroundColorHex
@@ -162,6 +258,7 @@ public struct CoverStyle: Codable, Equatable, Sendable {
         self.letterSpacing = letterSpacing
         self.textAlignment = textAlignment
         self.verticalPosition = verticalPosition
+        self.backCoverNote = backCoverNote
     }
 
     public init(from decoder: Decoder) throws {
@@ -181,6 +278,7 @@ public struct CoverStyle: Codable, Equatable, Sendable {
         letterSpacing = try c.decodeIfPresent(Double.self, forKey: .letterSpacing) ?? 1.0
         textAlignment = try c.decodeIfPresent(FolioTextAlignment.self, forKey: .textAlignment) ?? .center
         verticalPosition = try c.decodeIfPresent(CoverTextPosition.self, forKey: .verticalPosition) ?? .center
+        backCoverNote = try c.decodeIfPresent(String.self, forKey: .backCoverNote) ?? ""
     }
 
     public static let `default` = CoverStyle()
@@ -206,9 +304,12 @@ public struct CoverStyle: Codable, Equatable, Sendable {
 
 /// Value-type configuration for interior poetry typesetting.
 public struct TypesettingStyle: Codable, Equatable, Sendable {
+    public var bookTrimSize: BookTrimSize
     public var fontStyle: FolioFontStyle
+    public var englishFontStyle: FolioFontStyle
     public var fontSize: Double
     public var lineSpacing: Double
+    public var paragraphSpacing: Double
     public var letterSpacing: Double
     public var topMargin: Double
     public var bottomMargin: Double
@@ -221,13 +322,17 @@ public struct TypesettingStyle: Codable, Equatable, Sendable {
     public var titleSpacing: Double
     public var showPageNumbers: Bool
     public var pageNumberPosition: PageNumberPosition
+    public var pageNumberStyle: PageNumberStyle
     public var poemStartsOnNewPage: Bool
     public var verticalPosition: PoemVerticalPosition
 
     public init(
+        bookTrimSize: BookTrimSize = .a5,
         fontStyle: FolioFontStyle = .songti,
+        englishFontStyle: FolioFontStyle = .systemSerif,
         fontSize: Double = 17,
         lineSpacing: Double = 9,
+        paragraphSpacing: Double = 14,
         letterSpacing: Double = 0.5,
         topMargin: Double = 48,
         bottomMargin: Double = 48,
@@ -240,12 +345,16 @@ public struct TypesettingStyle: Codable, Equatable, Sendable {
         titleSpacing: Double = 20,
         showPageNumbers: Bool = true,
         pageNumberPosition: PageNumberPosition = .bottomCenter,
+        pageNumberStyle: PageNumberStyle = .arabic,
         poemStartsOnNewPage: Bool = true,
         verticalPosition: PoemVerticalPosition = .upperThird
     ) {
+        self.bookTrimSize = bookTrimSize
         self.fontStyle = fontStyle
+        self.englishFontStyle = englishFontStyle
         self.fontSize = fontSize
         self.lineSpacing = lineSpacing
+        self.paragraphSpacing = paragraphSpacing
         self.letterSpacing = letterSpacing
         self.topMargin = topMargin
         self.bottomMargin = bottomMargin
@@ -258,15 +367,19 @@ public struct TypesettingStyle: Codable, Equatable, Sendable {
         self.titleSpacing = titleSpacing
         self.showPageNumbers = showPageNumbers
         self.pageNumberPosition = pageNumberPosition
+        self.pageNumberStyle = pageNumberStyle
         self.poemStartsOnNewPage = poemStartsOnNewPage
         self.verticalPosition = verticalPosition
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        bookTrimSize = try c.decodeIfPresent(BookTrimSize.self, forKey: .bookTrimSize) ?? .a5
         fontStyle = try c.decodeIfPresent(FolioFontStyle.self, forKey: .fontStyle) ?? .songti
+        englishFontStyle = try c.decodeIfPresent(FolioFontStyle.self, forKey: .englishFontStyle) ?? .systemSerif
         fontSize = try c.decodeIfPresent(Double.self, forKey: .fontSize) ?? 17
         lineSpacing = try c.decodeIfPresent(Double.self, forKey: .lineSpacing) ?? 9
+        paragraphSpacing = try c.decodeIfPresent(Double.self, forKey: .paragraphSpacing) ?? 14
         letterSpacing = try c.decodeIfPresent(Double.self, forKey: .letterSpacing) ?? 0.5
         topMargin = try c.decodeIfPresent(Double.self, forKey: .topMargin) ?? 48
         bottomMargin = try c.decodeIfPresent(Double.self, forKey: .bottomMargin) ?? 48
@@ -279,6 +392,7 @@ public struct TypesettingStyle: Codable, Equatable, Sendable {
         titleSpacing = try c.decodeIfPresent(Double.self, forKey: .titleSpacing) ?? 20
         showPageNumbers = try c.decodeIfPresent(Bool.self, forKey: .showPageNumbers) ?? true
         pageNumberPosition = try c.decodeIfPresent(PageNumberPosition.self, forKey: .pageNumberPosition) ?? .bottomCenter
+        pageNumberStyle = try c.decodeIfPresent(PageNumberStyle.self, forKey: .pageNumberStyle) ?? .arabic
         poemStartsOnNewPage = try c.decodeIfPresent(Bool.self, forKey: .poemStartsOnNewPage) ?? true
         verticalPosition = try c.decodeIfPresent(PoemVerticalPosition.self, forKey: .verticalPosition) ?? .upperThird
     }

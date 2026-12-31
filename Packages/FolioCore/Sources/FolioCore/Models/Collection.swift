@@ -11,6 +11,7 @@ public final class Collection {
     public var summary: String = ""
     public var versionLabel: String = "v1.0"
     public var ownershipRaw: String = CollectionOwnership.mine.rawValue
+    public var sortOrder: Int = 0
     public var createdAt: Date = Date()
     public var updatedAt: Date = Date()
     public var coverStyleData: Data = Data()
@@ -86,6 +87,7 @@ public final class CollectionItem {
     public var kindRaw: String = CollectionItemKind.poem.rawValue
     public var title: String = ""
     public var textContent: String = ""
+    public var epigraphOverride: String = ""
     public var imageData: Data?
     public var typesettingOverrideData: Data?
     public var poem: Poem?
@@ -97,6 +99,7 @@ public final class CollectionItem {
         kind: CollectionItemKind,
         title: String = "",
         textContent: String = "",
+        epigraphOverride: String = "",
         imageData: Data? = nil,
         typesettingOverride: TypesettingStyle? = nil,
         poem: Poem? = nil,
@@ -107,6 +110,7 @@ public final class CollectionItem {
         self.kindRaw = kind.rawValue
         self.title = title
         self.textContent = textContent
+        self.epigraphOverride = epigraphOverride
         self.imageData = imageData
         self.typesettingOverrideData = typesettingOverride.flatMap { try? JSONEncoder().encode($0) }
         self.poem = poem

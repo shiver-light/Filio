@@ -16,13 +16,15 @@ struct BookshelfView: View {
     @Query(sort: \Collection.updatedAt, order: .reverse) private var collections: [Collection]
 
     @State private var ownership: CollectionOwnership = .mine
+    @State private var sortOrder: CollectionSortOrder = .updatedAt
     @State private var navigationPath: [BookshelfDestination] = []
     @State private var showCreateSheet = false
     @State private var collectionToEdit: Collection?
     @State private var collectionToDelete: Collection?
 
     private var filteredCollections: [Collection] {
-        collections.filter { $0.ownership == ownership }
+        let byOwner = collections.filter { $0.ownership == ownership }
+        return CollectionService.sortCollections(byOwner, by: sortOrder)
     }
 
     var body: some View {
@@ -52,11 +54,34 @@ struct BookshelfView: View {
                     .padding(.top, 14)
                     .padding(.bottom, 12)
 
-                    FolioSegmentedBar(
-                        items: CollectionOwnership.allCases,
-                        selection: $ownership
-                    ) { item in
-                        settings.localized(item == .mine ? "bookshelf.segment.mine" : "bookshelf.segment.gifted")
+                    HStack(alignment: .center) {
+                        FolioSegmentedBar(
+                            items: CollectionOwnership.allCases,
+                            selection: $ownership
+                        ) { item in
+                            settings.localized(item == .mine ? "bookshelf.segment.mine" : "bookshelf.segment.gifted")
+                        }
+
+                        Menu {
+                            ForEach(CollectionSortOrder.allCases) { order in
+                                Button {
+                                    sortOrder = order
+                                } label: {
+                                    HStack {
+                                        Text(settings.localized("bookshelf.sort.\(order.rawValue)"))
+                                        if sortOrder == order {
+                                            Image(systemName: "checkmark")
+                                        }
+                                    }
+                                }
+                            }
+                        } label: {
+                            Image(systemName: "arrow.up.arrow.down")
+                                .font(.system(size: 14))
+                                .foregroundStyle(FolioColors.inkSecondary(colorScheme))
+                                .frame(width: 44, height: 44)
+                        }
+                        .accessibilityLabel(settings.localized("manuscripts.sort"))
                     }
                     .padding(.horizontal, 24)
 
@@ -112,6 +137,34 @@ struct BookshelfView: View {
                                             Label(settings.localized("bookshelf.duplicate"), systemImage: "plus.square.on.square")
                                         }
 
+                                        if sortOrder == .custom,
+                                           let idx = filteredCollections.firstIndex(where: { $0.id == collection.id }) {
+                                            if idx > 0 {
+                                                Button {
+                                                    CollectionService.moveCollections(
+                                                        filteredCollections,
+                                                        fromOffsets: IndexSet(integer: idx),
+                                                        toOffset: idx - 1,
+                                                        in: modelContext
+                                                    )
+                                                } label: {
+                                                    Label(settings.localized("bookshelf.move_earlier"), systemImage: "arrow.left")
+                                                }
+                                            }
+                                            if idx < filteredCollections.count - 1 {
+                                                Button {
+                                                    CollectionService.moveCollections(
+                                                        filteredCollections,
+                                                        fromOffsets: IndexSet(integer: idx),
+                                                        toOffset: idx + 2,
+                                                        in: modelContext
+                                                    )
+                                                } label: {
+                                                    Label(settings.localized("bookshelf.move_later"), systemImage: "arrow.right")
+                                                }
+                                            }
+                                        }
+
                                         Button(role: .destructive) {
                                             collectionToDelete = collection
                                         } label: {
@@ -131,6 +184,16 @@ struct BookshelfView: View {
                             }
                             .padding(.horizontal, 24)
                             .padding(.vertical, 22)
+
+                            if ownership == .mine && filteredCollections.isEmpty {
+                                Button {
+                                    SampleLibrarySeeder.seedOriginalSampleCollection(in: modelContext)
+                                } label: {
+                                    Text(settings.localized("profile.seed_sample"))
+                                }
+                                .buttonStyle(FolioPrimaryButtonStyle(isSecondary: true))
+                                .padding(.bottom, 24)
+                            }
                         }
                     }
                 }

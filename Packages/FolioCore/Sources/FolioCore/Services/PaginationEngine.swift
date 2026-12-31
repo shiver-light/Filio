@@ -79,7 +79,7 @@ public enum BookPageKind: Equatable, Sendable {
     case poem(segments: [PoemPageSegment], style: TypesettingStyle)
     case imageInsert(title: String, imageData: Data?, style: TypesettingStyle)
     case blankPage(style: TypesettingStyle)
-    case backCover(title: String, author: String)
+    case backCover(title: String, author: String, note: String)
 }
 
 public struct BookPage: Identifiable, Equatable, Sendable {
@@ -97,10 +97,12 @@ public struct BookPage: Identifiable, Equatable, Sendable {
 }
 
 public struct PaginatedBook: Equatable, Sendable {
+    public let trimSize: BookTrimSize
     public let pages: [BookPage]
     public let tocEntries: [PaginatedTOCEntry]
 
-    public init(pages: [BookPage], tocEntries: [PaginatedTOCEntry]) {
+    public init(trimSize: BookTrimSize = .a5, pages: [BookPage], tocEntries: [PaginatedTOCEntry]) {
+        self.trimSize = trimSize
         self.pages = pages
         self.tocEntries = tocEntries
     }
@@ -154,7 +156,7 @@ public struct PaginationBookInput: Sendable {
                     kind: .poem,
                     title: poem.title,
                     textContent: poem.body,
-                    epigraph: poem.epigraph,
+                    epigraph: item.epigraphOverride.isEmpty ? poem.epigraph : item.epigraphOverride,
                     location: poem.location,
                     writtenAt: poem.writtenAt,
                     imageData: nil,
@@ -258,7 +260,7 @@ public enum PaginationEngine {
         let prefaces = input.items.filter { $0.kind == .preface }
         let afterwords = input.items.filter { $0.kind == .afterword }
         let bodyItems = input.items.filter {
-            $0.kind != .dedication && $0.kind != .preface && $0.kind != .afterword
+            $0.kind != .titlePage && $0.kind != .dedication && $0.kind != .preface && $0.kind != .afterword
         }
 
         // First pass: layout without TOC to know how many TOC entries exist, then estimate TOC pages, then finalize.
@@ -284,16 +286,11 @@ public enum PaginationEngine {
             ? 0
             : max(1, Int(ceil(Double(firstPass.tocEntries.count) / Double(entriesPerPage))))
 
+        let targetPass: PaginatedBook
         if actualTOCPages == estimatedTOCPages {
-            let finalPages = injectTOCEntries(
-                into: firstPass.pages,
-                entries: firstPass.tocEntries,
-                entriesPerPage: entriesPerPage,
-                style: baseStyle
-            )
-            return PaginatedBook(pages: finalPages, tocEntries: firstPass.tocEntries)
+            targetPass = firstPass
         } else {
-            let secondPass = buildPages(
+            targetPass = buildPages(
                 input: input,
                 baseStyle: baseStyle,
                 pageSize: safeSize,
@@ -306,14 +303,15 @@ public enum PaginationEngine {
                 tocEntriesForRendering: [],
                 labels: labels
             )
-            let finalPages = injectTOCEntries(
-                into: secondPass.pages,
-                entries: secondPass.tocEntries,
-                entriesPerPage: entriesPerPage,
-                style: baseStyle
-            )
-            return PaginatedBook(pages: finalPages, tocEntries: secondPass.tocEntries)
         }
+
+        let finalPages = injectTOCEntries(
+            into: targetPass.pages,
+            entries: targetPass.tocEntries,
+            entriesPerPage: entriesPerPage,
+            style: baseStyle
+        )
+        return PaginatedBook(trimSize: input.typesettingStyle.bookTrimSize, pages: finalPages, tocEntries: targetPass.tocEntries)
     }
 
     /// Splits arbitrary text into page-sized chunks using CoreText `CTFramesetter`, preserving all whitespace and newlines.
@@ -329,8 +327,10 @@ public enum PaginationEngine {
         let attributed = makeAttributedString(
             text,
             fontStyle: style.fontStyle,
+            englishFontStyle: style.englishFontStyle,
             fontSize: style.fontSize,
             lineSpacing: style.lineSpacing,
+            paragraphSpacing: style.paragraphSpacing,
             letterSpacing: style.letterSpacing,
             alignment: style.alignment
         )
@@ -381,8 +381,10 @@ public enum PaginationEngine {
         let attributed = makeAttributedString(
             text,
             fontStyle: style.fontStyle,
+            englishFontStyle: style.englishFontStyle,
             fontSize: style.fontSize,
             lineSpacing: style.lineSpacing,
+            paragraphSpacing: style.paragraphSpacing,
             letterSpacing: style.letterSpacing,
             alignment: style.alignment
         )
@@ -646,7 +648,7 @@ public enum PaginationEngine {
                     ))
                 }
 
-            case .preface, .dedication, .afterword:
+            case .titlePage, .preface, .dedication, .afterword:
                 break
             }
         }
@@ -679,9 +681,9 @@ public enum PaginationEngine {
         }
 
         // 8. Back Cover (封底)
-        appendPage(.backCover(title: input.title, author: input.authorName), numbered: false)
+        appendPage(.backCover(title: input.title, author: input.authorName, note: input.coverStyle.backCoverNote), numbered: false)
 
-        return PaginatedBook(pages: pages, tocEntries: tocEntries)
+        return PaginatedBook(trimSize: input.typesettingStyle.bookTrimSize, pages: pages, tocEntries: tocEntries)
     }
 
     private static func layoutLongMatter(
@@ -772,26 +774,42 @@ public enum PaginationEngine {
     private static func makeAttributedString(
         _ text: String,
         fontStyle: FolioFontStyle,
+        englishFontStyle: FolioFontStyle = .systemSerif,
         fontSize: Double,
         lineSpacing: Double,
+        paragraphSpacing: Double = 0,
         letterSpacing: Double,
         alignment: FolioTextAlignment
     ) -> NSAttributedString {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = lineSpacing
+        paragraph.paragraphSpacing = paragraphSpacing
         switch alignment {
         case .leading: paragraph.alignment = .left
         case .center: paragraph.alignment = .center
         case .trailing: paragraph.alignment = .right
         }
 
-        let font = platformFont(fontStyle, size: fontSize)
+        let cjkFont = platformFont(fontStyle, size: fontSize)
+        let latinFont = platformFont(englishFontStyle, size: fontSize)
         let attributes: [NSAttributedString.Key: Any] = [
-            .font: font,
+            .font: cjkFont,
             .paragraphStyle: paragraph,
             .kern: letterSpacing
         ]
-        return NSAttributedString(string: text, attributes: attributes)
+        let mutable = NSMutableAttributedString(string: text, attributes: attributes)
+
+        // Apply distinct English/Latin font to ASCII word runs when different from CJK font
+        if englishFontStyle != fontStyle {
+            let ns = text as NSString
+            let regex = try? NSRegularExpression(pattern: "[A-Za-z0-9]+(?:[\\s'-][A-Za-z0-9]+)*")
+            regex?.enumerateMatches(in: text, range: NSRange(location: 0, length: ns.length)) { match, _, _ in
+                if let range = match?.range {
+                    mutable.addAttribute(.font, value: latinFont, range: range)
+                }
+            }
+        }
+        return mutable
     }
 
     private static func platformFont(_ style: FolioFontStyle, size: Double) -> Any {

@@ -21,6 +21,7 @@ private struct ExportedPDFDocument: FileDocument {
 }
 
 private enum PDFSizeChoice: String, CaseIterable, Identifiable {
+    case bookDefault
     case a5
     case a4
     case custom
@@ -37,7 +38,7 @@ struct PDFExportSheet: View {
     let defaultFileName: String
     let recordKind: ExportKind
 
-    @State private var sizeChoice: PDFSizeChoice = .a5
+    @State private var sizeChoice: PDFSizeChoice = .bookDefault
     @State private var customWidth: Double = 420
     @State private var customHeight: Double = 595
 
@@ -50,6 +51,9 @@ struct PDFExportSheet: View {
 
     private var selectedPreset: PDFPageSizePreset {
         switch sizeChoice {
+        case .bookDefault:
+            let s = input.typesettingStyle.bookTrimSize.pointSize
+            return .custom(width: s.width, height: s.height)
         case .a5: return .a5
         case .a4: return .a4
         case .custom: return .custom(width: customWidth, height: customHeight)
@@ -61,6 +65,7 @@ struct PDFExportSheet: View {
             Form {
                 Section(settings.localized("pdf.section.size")) {
                     Picker(settings.localized("pdf.page_size"), selection: $sizeChoice) {
+                        Text(settings.localized("pdf.size.book_default")).tag(PDFSizeChoice.bookDefault)
                         Text("A5").tag(PDFSizeChoice.a5)
                         Text("A4").tag(PDFSizeChoice.a4)
                         Text(settings.localized("pdf.size.custom")).tag(PDFSizeChoice.custom)

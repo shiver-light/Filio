@@ -150,54 +150,78 @@ public struct BookCoverView: View {
     private func titleBlock(scale: CGFloat) -> some View {
         let displayTitle = title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? untitledLabel : title
 
-        VStack(alignment: horizontalAlignment, spacing: 8 * scale) {
-            if coverStyle.verticalPosition == .center || coverStyle.verticalPosition == .bottom {
-                Spacer(minLength: 0)
+        if coverStyle.template == .traditionalLiterary {
+            // Traditional vertical literary column layout (top-right to bottom)
+            HStack(alignment: .top, spacing: 14 * scale) {
+                Spacer()
+                if !authorName.isEmpty {
+                    VStack(spacing: 2 * scale) {
+                        ForEach(Array(authorName.prefix(8).enumerated()), id: \.offset) { _, ch in
+                            Text(String(ch))
+                                .font(FolioTheme.font(coverStyle.fontStyle, size: coverStyle.authorFontSize * scale))
+                                .foregroundStyle(textColor.opacity(0.8))
+                        }
+                    }
+                    .padding(.top, 26 * scale)
+                }
+
+                VStack(spacing: 3 * scale) {
+                    RoundedRectangle(cornerRadius: 1.5 * scale)
+                        .fill(accentColor)
+                        .frame(width: 10 * scale, height: 10 * scale)
+                        .padding(.bottom, 6 * scale)
+
+                    ForEach(Array(displayTitle.prefix(10).enumerated()), id: \.offset) { _, ch in
+                        Text(String(ch))
+                            .font(FolioTheme.font(coverStyle.fontStyle, size: coverStyle.titleFontSize * 0.9 * scale, weight: .medium))
+                            .foregroundStyle(textColor)
+                    }
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+        } else {
+            VStack(alignment: horizontalAlignment, spacing: 8 * scale) {
+                if coverStyle.verticalPosition == .center || coverStyle.verticalPosition == .bottom {
+                    Spacer(minLength: 0)
+                }
 
-            if coverStyle.template == .traditionalLiterary {
-                RoundedRectangle(cornerRadius: 1.5 * scale)
-                    .fill(accentColor)
-                    .frame(width: 10 * scale, height: 10 * scale)
-                    .padding(.bottom, 4 * scale)
-            }
-
-            Text(displayTitle)
-                .font(FolioTheme.font(coverStyle.fontStyle, size: coverStyle.titleFontSize * scale, weight: .medium))
-                .tracking(coverStyle.letterSpacing * scale)
-                .foregroundStyle(textColor)
-                .multilineTextAlignment(textAlignment)
-                .lineLimit(4)
-
-            if !subtitle.isEmpty {
-                Text(subtitle)
-                    .font(FolioTheme.font(coverStyle.fontStyle, size: coverStyle.subtitleFontSize * scale))
-                    .tracking(coverStyle.letterSpacing * 0.5 * scale)
-                    .foregroundStyle(textColor.opacity(0.74))
+                Text(displayTitle)
+                    .font(FolioTheme.font(coverStyle.fontStyle, size: coverStyle.titleFontSize * scale, weight: .medium))
+                    .tracking(coverStyle.letterSpacing * scale)
+                    .foregroundStyle(textColor)
                     .multilineTextAlignment(textAlignment)
-                    .lineLimit(2)
-            }
+                    .lineLimit(4)
 
-            if coverStyle.template == .classicCloth {
-                Rectangle()
-                    .fill(accentColor.opacity(0.6))
-                    .frame(width: 32 * scale, height: max(0.75, 1 * scale))
-                    .padding(.vertical, 4 * scale)
-            }
+                if !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(FolioTheme.font(coverStyle.fontStyle, size: coverStyle.subtitleFontSize * scale))
+                        .tracking(coverStyle.letterSpacing * 0.5 * scale)
+                        .foregroundStyle(textColor.opacity(0.74))
+                        .multilineTextAlignment(textAlignment)
+                        .lineLimit(2)
+                }
 
-            if !authorName.isEmpty {
-                Text(authorName)
-                    .font(FolioTheme.font(coverStyle.fontStyle, size: coverStyle.authorFontSize * scale))
-                    .tracking(coverStyle.letterSpacing * 0.4 * scale)
-                    .foregroundStyle(textColor.opacity(0.82))
-                    .multilineTextAlignment(textAlignment)
-                    .padding(.top, 6 * scale)
-            }
+                if coverStyle.template == .classicCloth {
+                    Rectangle()
+                        .fill(accentColor.opacity(0.6))
+                        .frame(width: 32 * scale, height: max(0.75, 1 * scale))
+                        .padding(.vertical, 4 * scale)
+                }
 
-            if coverStyle.verticalPosition == .top || coverStyle.verticalPosition == .center {
-                Spacer(minLength: 0)
+                if !authorName.isEmpty {
+                    Text(authorName)
+                        .font(FolioTheme.font(coverStyle.fontStyle, size: coverStyle.authorFontSize * scale))
+                        .tracking(coverStyle.letterSpacing * 0.4 * scale)
+                        .foregroundStyle(textColor.opacity(0.82))
+                        .multilineTextAlignment(textAlignment)
+                        .padding(.top, 6 * scale)
+                }
+
+                if coverStyle.verticalPosition == .top || coverStyle.verticalPosition == .center {
+                    Spacer(minLength: 0)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: Alignment(horizontal: horizontalAlignment, vertical: .center))
         }
-        .frame(maxWidth: .infinity, alignment: Alignment(horizontal: horizontalAlignment, vertical: .center))
     }
 }

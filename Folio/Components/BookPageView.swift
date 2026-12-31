@@ -210,11 +210,19 @@ struct BookPageView: View {
         case let .blankPage(style):
             effectivePaperColor(for: style)
 
-        case let .backCover(title, author):
+        case let .backCover(title, author, note):
             ZStack {
                 effectivePaperColor(for: baseTypesetting)
                 VStack(spacing: 10) {
                     Spacer()
+                    if !note.isEmpty {
+                        Text(note)
+                            .font(FolioTheme.font(baseTypesetting.fontStyle, size: 13))
+                            .foregroundStyle(effectiveTextColor(for: baseTypesetting).opacity(0.6))
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 28)
+                            .padding(.bottom, 12)
+                    }
                     Rectangle()
                         .fill(effectiveTextColor(for: baseTypesetting).opacity(0.18))
                         .frame(width: 28, height: 0.75)
@@ -311,7 +319,7 @@ struct BookPageView: View {
     }
 
     private func pageNumberLabel(_ number: Int, style: TypesettingStyle) -> some View {
-        Text("\(number)")
+        Text(style.pageNumberStyle.format(number))
             .font(.caption2)
             .monospacedDigit()
             .foregroundStyle(effectiveTextColor(for: style).opacity(0.45))

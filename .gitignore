@@ -14,3 +14,12 @@ DerivedData/
 Packages/**/.build/
 .swiftpm/
 Package.resolved
+
+# Server secrets, local state & ops memory
+memory.md
+.env
+.env.*
+!.env.*.example
+*.pem
+server/data/
+server/config.yaml

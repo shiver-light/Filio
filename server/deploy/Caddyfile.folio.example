@@ -1,0 +1,13 @@
+# Example Caddy site block for Folio API (add only after DNS + confirmation).
+# Routes HTTPS traffic to folio-prod-api on 127.0.0.1:18080 without touching Luminous.
+
+folio-api.shiverlight.cn {
+    encode gzip
+    request_body {
+        max_size 34MB
+    }
+    reverse_proxy 127.0.0.1:18080 {
+        header_up X-Forwarded-Proto {scheme}
+        header_up X-Real-IP {remote_host}
+    }
+}

@@ -1,0 +1,22 @@
+server:
+  addr: ":8080"
+  base_url: "http://localhost:8080"
+  read_timeout_seconds: 15
+  write_timeout_seconds: 30
+  max_upload_bytes: 33554432 # 32 MiB
+
+database:
+  driver: "sqlite" # sqlite | postgres (reserved)
+  dsn: "./data/folio.db"
+
+storage:
+  driver: "local" # local | cos (reserved)
+  local_root: "./data/objects"
+
+rate_limit:
+  requests_per_minute: 120
+  burst: 30
+
+logging:
+  level: "info" # debug | info | warn | error
+  format: "json" # json | text

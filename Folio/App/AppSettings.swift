@@ -9,6 +9,12 @@ final class AppSettings {
     var language: AppLanguage = .system
     var appearance: AppAppearance = .system
     var defaultFontStyle: FolioFontStyle = .songti
+    var serverBaseURLString: String = "https://folio-api.shiverlight.cn"
+
+    func makePublicationService() -> HTTPPublicationService {
+        let url = URL(string: serverBaseURLString) ?? URL(string: "https://folio-api.shiverlight.cn")!
+        return HTTPPublicationService(baseURL: url)
+    }
 
     var colorSchemeOverride: ColorScheme? {
         switch appearance {

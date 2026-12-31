@@ -1,0 +1,25 @@
+server:
+  addr: ":8080"
+  base_url: "http://localhost:8080"
+  reader_base_url: "http://localhost:3000"
+  read_timeout_seconds: 15
+  write_timeout_seconds: 30
+  max_upload_bytes: 33554432
+
+database:
+  driver: "sqlite"
+  dsn: "./data/folio-dev.db"
+
+storage:
+  driver: "local"
+  local_root: "./data/objects-dev"
+  presign_ttl_seconds: 600
+  cleanup_interval_seconds: 3600
+
+rate_limit:
+  requests_per_minute: 300
+  burst: 60
+
+logging:
+  level: "debug"
+  format: "text"

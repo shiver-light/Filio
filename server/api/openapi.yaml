@@ -1,0 +1,161 @@
+openapi: 3.0.3
+info:
+  title: Folio Exchange & Share Server API
+  version: 1.1.0-phase6.1
+  description: >
+    RESTful HTTP API for Folio (.folio) finalized edition exchange, installation
+    credential management, and revocable share links.
+servers:
+  - url: http://localhost:8080
+paths:
+  /healthz:
+    get:
+      summary: Health check
+      responses:
+        "200":
+          description: Service and database are healthy
+  /api/v1/installations/register:
+    post:
+      summary: Register an anonymous iOS installation credential
+      responses:
+        "201":
+          description: Installation registered with random UUID and bearer token
+  /api/v1/publications:
+    post:
+      summary: Upload a validated .folio package
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/vnd.folio+zip:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "201":
+          description: Publication created
+        "400":
+          description: Invalid or tampered .folio package
+    get:
+      summary: List publications owned by the authenticated installation
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: List of publications
+  /api/v1/publications/{id}:
+    delete:
+      summary: Delete an owned publication and its stored objects
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          description: Not owned by this installation
+  /api/v1/publications/{id}/shares:
+    post:
+      summary: Create an independent share record for a publication
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Share created
+  /api/v1/shares/{shareId}/status:
+    get:
+      summary: Query share status without exposing poem bodies or private dedications
+      parameters:
+        - name: shareId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Share metadata and revocation status
+  /api/v1/shares/{shareId}/package:
+    get:
+      summary: Download the .folio package for a share
+      parameters:
+        - name: shareId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: X-Share-Passcode
+          in: header
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: .folio binary archive
+        "401":
+          description: Passcode required
+        "403":
+          description: Invalid passcode or private share
+        "410":
+          description: Share has been revoked
+  /api/v1/shares/{shareId}/content:
+    get:
+      summary: Fetch parsed JSON content of a shared .folio package
+      parameters:
+        - name: shareId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: X-Share-Passcode
+          in: header
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: JSON representation of manifest, content, cover, layout, and dedication
+  /api/v1/shares/{shareId}:
+    patch:
+      summary: Update share access policy
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: shareId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated share record
+  /api/v1/shares/{shareId}/revoke:
+    post:
+      summary: Revoke a share immediately
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: shareId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Share revoked
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer

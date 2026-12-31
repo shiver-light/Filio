@@ -9,6 +9,7 @@ public enum ShareAccessLevel: String, Codable, CaseIterable, Sendable {
 
 /// Serializable book snapshot payload reserved for future server upload and web reader rendering.
 public struct WebCollectionSnapshot: Codable, Equatable, Sendable {
+    public let schemaVersion: Int
     public let editionId: UUID
     public let title: String
     public let subtitle: String
@@ -21,6 +22,7 @@ public struct WebCollectionSnapshot: Codable, Equatable, Sendable {
     public let items: [EditionItemSnapshot]
 
     public init(
+        schemaVersion: Int = 1,
         editionId: UUID,
         title: String,
         subtitle: String,
@@ -32,6 +34,7 @@ public struct WebCollectionSnapshot: Codable, Equatable, Sendable {
         typesettingStyle: TypesettingStyle,
         items: [EditionItemSnapshot]
     ) {
+        self.schemaVersion = schemaVersion
         self.editionId = editionId
         self.title = title
         self.subtitle = subtitle
@@ -46,6 +49,7 @@ public struct WebCollectionSnapshot: Codable, Equatable, Sendable {
 
     @MainActor
     public init(edition: Edition) {
+        self.schemaVersion = 1
         self.editionId = edition.id
         self.title = edition.collectionTitle
         self.subtitle = edition.collectionSubtitle
@@ -98,13 +102,25 @@ public struct ShareUploadOptions: Codable, Equatable, Sendable {
     }
 }
 
-public enum ShareServiceError: Error, LocalizedError, Sendable {
+public enum ShareServiceError: Error, LocalizedError, Equatable, Sendable {
     case offlineOnlyV1
+    case invalidPasscode
+    case shareNotFound
+    case unauthorized
+    case networkFailure(String)
 
     public var errorDescription: String? {
         switch self {
         case .offlineOnlyV1:
             return "Web sharing requires a backend service and is reserved for a future release."
+        case .invalidPasscode:
+            return "A valid passcode is required to access this shared collection."
+        case .shareNotFound:
+            return "The requested share does not exist or has been revoked."
+        case .unauthorized:
+            return "Not authorized to manage this share."
+        case .networkFailure(let detail):
+            return "Share network error: \(detail)"
         }
     }
 }

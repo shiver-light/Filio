@@ -1,0 +1,25 @@
+server:
+  addr: "127.0.0.1:18081"
+  base_url: "http://127.0.0.1:18081"
+  reader_base_url: "http://127.0.0.1:3001"
+  read_timeout_seconds: 15
+  write_timeout_seconds: 30
+  max_upload_bytes: 33554432
+
+database:
+  driver: "sqlite"
+  dsn: "./data/folio-test.db"
+
+storage:
+  driver: "local"
+  local_root: "./data/objects-test"
+  presign_ttl_seconds: 300
+  cleanup_interval_seconds: 600
+
+rate_limit:
+  requests_per_minute: 600
+  burst: 100
+
+logging:
+  level: "info"
+  format: "json"

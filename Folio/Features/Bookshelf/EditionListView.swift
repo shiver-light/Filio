@@ -12,6 +12,7 @@ struct EditionListView: View {
 
     @State private var versionInput: String = ""
     @State private var selectedEditionForGift: Edition?
+    @State private var selectedEditionForOnlineShare: Edition?
     @State private var selectedEditionForPDF: Edition?
     @State private var selectedEditionForReader: Edition?
     @State private var editionToDelete: Edition?
@@ -76,6 +77,9 @@ struct EditionListView: View {
                                     Button(settings.localized("edition.action.gift")) {
                                         selectedEditionForGift = edition
                                     }
+                                    Button(settings.localized("edition.action.online_share")) {
+                                        selectedEditionForOnlineShare = edition
+                                    }
                                     Spacer()
                                 }
                                 .font(.caption)
@@ -127,6 +131,9 @@ struct EditionListView: View {
             .sheet(item: $selectedEditionForGift) { edition in
                 GiftEditionSheet(edition: edition)
             }
+            .sheet(item: $selectedEditionForOnlineShare) { edition in
+                OnlineGiftShareSheet(collection: collection, preselectedEdition: edition)
+            }
             .fullScreenCover(item: $selectedEditionForReader) { edition in
                 NavigationStack {
                     BookReaderView(edition: edition)
@@ -173,7 +180,8 @@ struct GiftEditionSheet: View {
     @State private var dedicationMessage: String = ""
     @State private var giftDate: Date = Date()
     @State private var showGiftCode: Bool = true
-    @State private var giftToExport: GiftEdition?
+    @State private var giftToExportPDF: GiftEdition?
+    @State private var giftToExportEPUB: GiftEdition?
     @State private var giftToRead: GiftEdition?
 
     private var sortedGifts: [GiftEdition] {
@@ -201,7 +209,7 @@ struct GiftEditionSheet: View {
                         )
                         recipientName = ""
                         dedicationMessage = ""
-                        giftToExport = created
+                        giftToExportPDF = created
                     } label: {
                         Label(settings.localized("gift.create_and_export"), systemImage: "gift")
                     }
@@ -234,7 +242,10 @@ struct GiftEditionSheet: View {
                                         giftToRead = gift
                                     }
                                     Button(settings.localized("edition.action.export_pdf")) {
-                                        giftToExport = gift
+                                        giftToExportPDF = gift
+                                    }
+                                    Button(settings.localized("share.export_epub")) {
+                                        giftToExportEPUB = gift
                                     }
                                 }
                                 .font(.caption)
@@ -255,7 +266,7 @@ struct GiftEditionSheet: View {
                     }
                 }
             }
-            .sheet(item: $giftToExport) { gift in
+            .sheet(item: $giftToExportPDF) { gift in
                 PDFExportSheet(
                     input: PaginationBookInput(
                         edition: edition,
@@ -264,6 +275,16 @@ struct GiftEditionSheet: View {
                     ),
                     defaultFileName: "\(edition.collectionTitle.isEmpty ? "Folio" : edition.collectionTitle)-\(gift.giftCode)",
                     recordKind: .giftPDF
+                )
+            }
+            .sheet(item: $giftToExportEPUB) { gift in
+                EPUBExportSheet(
+                    input: PaginationBookInput(
+                        edition: edition,
+                        giftEdition: gift,
+                        giftTitleLabel: settings.localized("gift.dedication_page_title")
+                    ),
+                    defaultFileName: "\(edition.collectionTitle.isEmpty ? "Folio" : edition.collectionTitle)-\(gift.giftCode)"
                 )
             }
             .fullScreenCover(item: $giftToRead) { gift in

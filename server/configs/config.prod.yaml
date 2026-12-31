@@ -1,0 +1,28 @@
+server:
+  addr: ":8080"
+  base_url: "https://folio-api.shiverlight.cn"
+  reader_base_url: "https://folio.shiverlight.cn"
+  read_timeout_seconds: 15
+  write_timeout_seconds: 30
+  max_upload_bytes: 33554432
+
+database:
+  driver: "sqlite"
+  dsn: "/app/data/folio.db"
+
+storage:
+  driver: "cos"
+  local_root: "/app/data/objects"
+  presign_ttl_seconds: 600
+  cleanup_interval_seconds: 3600
+  cos:
+    # Set via FOLIO_COS_BUCKET, FOLIO_COS_REGION, FOLIO_COS_SECRET_ID, FOLIO_COS_SECRET_KEY
+    prefix: "folio"
+
+rate_limit:
+  requests_per_minute: 120
+  burst: 30
+
+logging:
+  level: "info"
+  format: "json"

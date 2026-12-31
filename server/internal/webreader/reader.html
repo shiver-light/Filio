@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta property="og:type" content="book" />
+  <meta property="og:title" content="{{.OGTitle}}" />
+  <meta property="og:description" content="{{.OGDescription}}" />
+  <title>{{.PageTitle}}</title>
+  <style>
+    :root {
+      --bg: #F4EFE6;
+      --paper: #FAF8F4;
+      --ink: #1E1D1A;
+      --ink-secondary: #6B655D;
+      --accent: #7A5C43;
+      --hairline: rgba(30, 29, 26, 0.12);
+      --toolbar-bg: rgba(250, 248, 244, 0.92);
+      --shadow: 0 12px 36px rgba(30, 29, 26, 0.08);
+    }
+    body.dark-reader {
+      --bg: #141311;
+      --paper: #1D1B18;
+      --ink: #EDE8DE;
+      --ink-secondary: #A1998E;
+      --accent: #B89574;
+      --hairline: rgba(237, 232, 222, 0.12);
+      --toolbar-bg: rgba(29, 27, 24, 0.92);
+      --shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; width: 100%;
+      background: var(--bg); color: var(--ink);
+      font-family: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", Georgia, serif;
+      overflow: hidden;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+    .app {
+      position: relative; height: 100%; width: 100%;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    /* Minimalist Top & Bottom Toolbars */
+    .toolbar {
+      position: fixed; left: 0; right: 0; z-index: 30;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 18px;
+      background: var(--toolbar-bg);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--hairline);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    }
+    .toolbar.bottom {
+      top: auto; bottom: 0;
+      border-bottom: none; border-top: 1px solid var(--hairline);
+      padding-bottom: max(12px, env(safe-area-inset-bottom));
+    }
+    .toolbar.top { top: 0; padding-top: max(12px, env(safe-area-inset-top)); }
+    .toolbar.hidden { opacity: 0; pointer-events: none; transform: translateY(-10px); }
+    .toolbar.bottom.hidden { transform: translateY(10px); }
+    .tb-group { display: flex; align-items: center; gap: 10px; }
+    .tb-title { font-size: 14px; font-weight: 500; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .btn {
+      appearance: none; border: 1px solid var(--hairline); background: transparent; color: var(--ink);
+      border-radius: 6px; padding: 6px 11px; font-size: 13px; cursor: pointer;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn.primary { background: var(--accent); color: #FAF8F4; border-color: var(--accent); }
+
+    /* Stage & Book Spread */
+    .stage {
+      width: 100%; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+      padding: 20px 14px;
+      user-select: text;
+    }
+    .spread {
+      display: flex; gap: 4px; align-items: stretch; justify-content: center;
+      max-width: 100%; max-height: 100%;
+    }
+    .page-frame {
+      position: relative;
+      background: var(--paper);
+      color: var(--ink);
+      box-shadow: var(--shadow);
+      border: 1px solid var(--hairline);
+      overflow: hidden;
+      display: flex; flex-direction: column;
+      transition: transform 0.2s ease;
+    }
+    .page-inner {
+      flex: 1; display: flex; flex-direction: column;
+      overflow-y: auto; scrollbar-width: none;
+    }
+    .page-inner::-webkit-scrollbar { display: none; }
+    .page-number {
+      position: absolute; bottom: 14px; left: 0; right: 0;
+      text-align: center; font-size: 11px; color: var(--ink-secondary);
+      letter-spacing: 0.08em; pointer-events: none;
+    }
+    .poem-body {
+      white-space: pre-wrap; word-break: break-word; margin: 0;
+    }
+    .poem-title { margin: 0 0 18px 0; font-weight: 600; }
+    .epigraph { font-style: italic; color: var(--ink-secondary); margin-bottom: 16px; white-space: pre-wrap; font-size: 0.9em; }
+    .meta-footer { margin-top: 24px; font-size: 12px; color: var(--ink-secondary); }
+
+    /* Cover & Back Cover */
+    .cover-page {
+      width: 100%; height: 100%; position: relative;
+      display: flex; flex-direction: column; padding: 36px 28px;
+    }
+    .cover-bg-img {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.88;
+    }
+    .cover-overlay {
+      position: relative; z-index: 2; flex: 1; display: flex; flex-direction: column;
+    }
+    .cover-book-title { font-size: 26px; font-weight: 600; letter-spacing: 0.08em; margin: 0 0 8px 0; }
+    .cover-subtitle { font-size: 14px; opacity: 0.85; margin: 0 0 16px 0; }
+    .cover-author { font-size: 13px; opacity: 0.9; letter-spacing: 0.12em; }
+
+    /* TOC */
+    .toc-list { list-style: none; padding: 0; margin: 16px 0 0 0; }
+    .toc-item {
+      display: flex; justify-content: space-between; align-items: baseline;
+      padding: 8px 0; border-bottom: 1px solid var(--hairline); cursor: pointer; font-size: 14px;
+    }
+    .toc-item:hover { color: var(--accent); }
+    .toc-item.chapter { font-weight: 600; margin-top: 10px; }
+
+    /* Drawer */
+    .drawer-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.35); z-index: 40;
+      display: none; align-items: stretch; justify-content: flex-start;
+    }
+    .drawer-backdrop.open { display: flex; }
+    .drawer {
+      width: min(320px, 84vw); background: var(--paper); color: var(--ink);
+      padding: 24px 20px; overflow-y: auto; border-right: 1px solid var(--hairline);
+    }
+
+    /* State Card (Passcode / Revoked / Expired / NotFound / Error) */
+    .state-card {
+      max-width: 380px; width: 90%; background: var(--paper); border: 1px solid var(--hairline);
+      padding: 32px 24px; text-align: center; box-shadow: var(--shadow);
+    }
+    .state-card h2 { margin: 0 0 10px 0; font-size: 20px; font-weight: 600; }
+    .state-card p { margin: 0 0 18px 0; font-size: 14px; color: var(--ink-secondary); line-height: 1.6; }
+    .input {
+      width: 100%; padding: 10px 12px; font-size: 15px; border: 1px solid var(--hairline);
+      background: var(--bg); color: var(--ink); border-radius: 6px; margin-bottom: 12px;
+    }
+    .error-msg { color: #A23B2A; font-size: 13px; margin-bottom: 10px; }
+    .nav-zone {
+      position: fixed; top: 60px; bottom: 60px; width: 16%; z-index: 15; cursor: pointer;
+    }
+    .nav-zone.left { left: 0; }
+    .nav-zone.right { right: 0; }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <div class="toolbar top hidden" id="topBar">
+      <div class="tb-group">
+        <button class="btn" id="tocBtn">目录</button>
+        <span class="tb-title" id="bookTitleBar">Folio</span>
+      </div>
+      <div class="tb-group">
+        <button class="btn" id="spreadBtn" style="display:none">双页</button>
+        <button class="btn" id="themeBtn">夜间</button>
+        <button class="btn" id="fullBtn">全屏</button>
+        <a class="btn" id="downloadBtn" style="display:none; text-decoration:none;">下载 .folio</a>
+      </div>
+    </div>
+
+    <div class="stage" id="stage"></div>
+
+    <div class="nav-zone left" id="prevZone" title="上一页"></div>
+    <div class="nav-zone right" id="nextZone" title="下一页"></div>
+
+    <div class="toolbar bottom hidden" id="bottomBar">
+      <button class="btn" id="prevBtn">上一页</button>
+      <span id="progressLabel" style="font-size:12px; color:var(--ink-secondary)">1 / 1</span>
+      <div class="tb-group">
+        <button class="btn" id="reportBtn">举报</button>
+        <button class="btn" id="nextBtn">下一页</button>
+      </div>
+    </div>
+
+    <div class="drawer-backdrop" id="tocDrawer">
+      <div class="drawer">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <strong style="font-size:17px;">目录</strong>
+          <button class="btn" id="closeTocBtn">关闭</button>
+        </div>
+        <ul class="toc-list" id="tocList"></ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.__FOLIO_BOOTSTRAP__ = {{.BootstrapJSON}};
+    (function () {
+      const boot = window.__FOLIO_BOOTSTRAP__;
+      const stage = document.getElementById('stage');
+      const topBar = document.getElementById('topBar');
+      const bottomBar = document.getElementById('bottomBar');
+      const tocDrawer = document.getElementById('tocDrawer');
+      const tocList = document.getElementById('tocList');
+      const progressLabel = document.getElementById('progressLabel');
+      const bookTitleBar = document.getElementById('bookTitleBar');
+      const spreadBtn = document.getElementById('spreadBtn');
+      const downloadBtn = document.getElementById('downloadBtn');
+
+      let pages = [];
+      let tocEntries = [];
+      let currentIndex = 0;
+      let twoPageMode = window.innerWidth >= 960;
+      let toolbarVisible = false;
+      let activePasscode = '';
+      let bookData = null;
+
+      function showState(title, message, extraHTML) {
+        topBar.classList.add('hidden');
+        bottomBar.classList.add('hidden');
+        stage.innerHTML = `<div class="state-card"><h2>${escapeHTML(title)}</h2><p>${escapeHTML(message)}</p>${extraHTML || ''}</div>`;
+      }
+
+      function escapeHTML(str) {
+        return String(str || '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+      }
+
+      function setToolbar(visible) {
+        toolbarVisible = visible;
+        topBar.classList.toggle('hidden', !visible);
+        bottomBar.classList.toggle('hidden', !visible);
+      }
+
+      function promptPasscode(errorText) {
+        showState(
+          boot.title || '受保护的诗集',
+          boot.authorName ? `作者：${boot.authorName} · 请输入访问密码继续阅读` : '请输入访问密码继续阅读',
+          `${errorText ? `<div class="error-msg">${escapeHTML(errorText)}</div>` : ''}
+           <input type="password" class="input" id="passInput" placeholder="输入访问密码" autocomplete="off" />
+           <button class="btn primary" style="width:100%" id="unlockBtn">进入阅读</button>`
+        );
+        const inp = document.getElementById('passInput');
+        const btn = document.getElementById('unlockBtn');
+        const submit = () => {
+          activePasscode = inp.value;
+          loadContent(activePasscode);
+        };
+        btn.onclick = submit;
+        inp.onkeydown = (e) => { if (e.key === 'Enter') submit(); };
+        inp.focus();
+      }
+
+      async function loadContent(passcode) {
+        showState('正在展开书页…', '请稍候', '');
+        const headers = {};
+        if (passcode) headers['X-Share-Passcode'] = passcode;
+        try {
+          const res = await fetch(`${boot.apiBase}/api/v1/shares/${encodeURIComponent(boot.shareId)}/content`, { headers });
+          if (res.status === 401) { promptPasscode(''); return; }
+          if (res.status === 403) { promptPasscode('访问密码不正确，请重试'); return; }
+          if (res.status === 429) { promptPasscode('密码尝试次数过多，请稍后再试'); return; }
+          if (res.status === 410) {
+            const j = await res.json().catch(() => ({}));
+            if (j.code === 'share_expired') {
+              showState('链接已过期', '该诗集赠阅链接已超过有效期，无法继续访问。');
+            } else {
+              showState('分享已撤销', '作者已撤销此诗集赠阅链接。');
+            }
+            return;
+          }
+          if (res.status === 404) {
+            showState('诗集不存在', '未找到对应的诗集或赠阅记录。');
+            return;
+          }
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          bookData = await res.json();
+          buildBookPages(bookData);
+          restoreProgress();
+          renderPages();
+          setToolbar(false);
+        } catch (err) {
+          showState('网络异常', '无法连接到诗集服务，请检查网络后重试。', `<button class="btn primary" id="retryBtn">重试</button>`);
+          document.getElementById('retryBtn').onclick = () => loadContent(activePasscode);
+        }
+      }
+
+      function assetURL(assetPath) {
+        if (!assetPath) return '';
+        const clean = assetPath.replace(/^\/+/, '');
+        const q = activePasscode ? `?passcode=${encodeURIComponent(activePasscode)}` : '';
+        return `${boot.apiBase}/api/v1/shares/${encodeURIComponent(boot.shareId)}/${clean}${q}`;
+      }
+
+      function splitPoemBody(text, maxLinesPerPage) {
+        const lines = String(text || '').split('\n');
+        if (lines.length <= maxLinesPerPage) return [text];
+        const chunks = [];
+        let buf = [];
+        for (const line of lines) {
+          buf.push(line);
+          if (buf.length >= maxLinesPerPage && line.trim() === '') {
+            chunks.push(buf.join('\n'));
+            buf = [];
+          } else if (buf.length >= maxLinesPerPage + 4) {
+            chunks.push(buf.join('\n'));
+            buf = [];
+          }
+        }
+        if (buf.length > 0) chunks.push(buf.join('\n'));
+        return chunks;
+      }
+
+      function buildBookPages(data) {
+        const m = data.manifest || {};
+        const items = (data.content && data.content.items) || [];
+        const cover = (data.cover && data.cover.style) || {};
+        const coverImgPath = data.cover && data.cover.coverImageAssetPath;
+        const layout = (data.layout && data.layout.style) || {};
+        const ded = data.dedication || null;
+
+        bookTitleBar.textContent = m.title || 'Folio';
+        if (boot.allowDownload) {
+          downloadBtn.style.display = 'inline-block';
+          downloadBtn.href = `${boot.apiBase}/api/v1/shares/${encodeURIComponent(boot.shareId)}/package`;
+        }
+        if (window.innerWidth >= 960) spreadBtn.style.display = 'inline-block';
+
+        pages = [];
+        tocEntries = [];
+
+        // 1. Cover
+        pages.push({ type: 'cover', manifest: m, cover, coverImgPath });
+
+        // 2. Title Page & Gift Dedication
+        pages.push({ type: 'titlePage', manifest: m, dedication: ded });
+
+        // 3. Preface items
+        const prefaces = items.filter(i => i.nodeType === 'preface');
+        prefaces.forEach(p => pages.push({ type: 'prose', title: p.title || '序言', body: p.body, layout }));
+
+        // 4. TOC placeholder (populated after body page numbers are known)
+        const tocPageIndex = pages.length;
+        pages.push({ type: 'toc', entries: [] });
+
+        // 5. Main body items
+        const approxLines = Math.max(12, Math.floor(420 / ((layout.fontSize || 17) + (layout.lineSpacing || 9))));
+        let bodyNumber = 0;
+        for (const item of items) {
+          if (item.nodeType === 'preface' || item.nodeType === 'afterword' || item.nodeType === 'titlePage' || item.nodeType === 'dedication') continue;
+          if (item.nodeType === 'chapter') {
+            bodyNumber++;
+            tocEntries.push({ title: item.title || '章节', pageIndex: pages.length, pageNum: bodyNumber, isChapter: true });
+            pages.push({ type: 'chapter', title: item.title, subtitle: item.body, pageNum: bodyNumber, layout });
+          } else if (item.nodeType === 'poem') {
+            const slices = splitPoemBody(item.body, approxLines);
+            slices.forEach((slice, idx) => {
+              bodyNumber++;
+              if (idx === 0) {
+                tocEntries.push({ title: item.title || '无题', pageIndex: pages.length, pageNum: bodyNumber, isChapter: false });
+              }
+              pages.push({
+                type: 'poem',
+                title: idx === 0 ? (item.title || '无题') : '',
+                epigraph: idx === 0 ? item.epigraph : '',
+                body: slice,
+                location: idx === slices.length - 1 ? item.authorLocation : '',
+                pageNum: bodyNumber,
+                layout: item.overrideTypesetting || layout
+              });
+            });
+          } else if (item.nodeType === 'imageInsert') {
+            bodyNumber++;
+            pages.push({ type: 'imageInsert', title: item.title, imgPath: item.imageAssetPath, note: item.body, pageNum: bodyNumber, layout });
+          } else if (item.nodeType === 'blankPage') {
+            bodyNumber++;
+            pages.push({ type: 'blank', pageNum: bodyNumber, layout });
+          }
+        }
+
+        // 6. Afterwords
+        const afterwords = items.filter(i => i.nodeType === 'afterword');
+        afterwords.forEach(a => {
+          bodyNumber++;
+          tocEntries.push({ title: a.title || '后记', pageIndex: pages.length, pageNum: bodyNumber, isChapter: true });
+          pages.push({ type: 'prose', title: a.title || '后记', body: a.body, pageNum: bodyNumber, layout });
+        });
+
+        // 7. Back Cover
+        pages.push({ type: 'backCover', manifest: m, cover });
+
+        pages[tocPageIndex].entries = tocEntries;
+        renderTOCDrawer();
+      }
+
+      function renderTOCDrawer() {
+        tocList.innerHTML = '';
+        tocEntries.forEach(e => {
+          const li = document.createElement('li');
+          li.className = 'toc-item' + (e.isChapter ? ' chapter' : '');
+          li.innerHTML = `<span>${escapeHTML(e.title)}</span><span style="color:var(--ink-secondary);font-size:12px;">${e.pageNum}</span>`;
+          li.onclick = () => {
+            currentIndex = e.pageIndex;
+            tocDrawer.classList.remove('open');
+            saveProgress();
+            renderPages();
+          };
+          tocList.appendChild(li);
+        });
+      }
+
+      function trimAspect(layout) {
+        switch ((layout && layout.bookTrimSize) || 'a5') {
+          case 'a4': return 210 / 297;
+          case 'b6': return 125 / 176;
+          case 'square': return 1;
+          default: return 148 / 210;
+        }
+      }
+
+      function createPageElement(p, widthPx, heightPx) {
+        const frame = document.createElement('div');
+        frame.className = 'page-frame';
+        frame.style.width = `${widthPx}px`;
+        frame.style.height = `${heightPx}px`;
+
+        const isDark = document.body.classList.contains('dark-reader');
+        const layout = p.layout || (bookData && bookData.layout && bookData.layout.style) || {};
+        if (!isDark && layout.paperColorHex) frame.style.background = layout.paperColorHex;
+        if (!isDark && layout.textColorHex) frame.style.color = layout.textColorHex;
+
+        if (p.type === 'cover' || p.type === 'backCover') {
+          const c = p.cover || {};
+          if (c.backgroundColorHex) frame.style.background = c.backgroundColorHex;
+          if (c.textColorHex) frame.style.color = c.textColorHex;
+          const wrap = document.createElement('div');
+          wrap.className = 'cover-page';
+          const vPos = c.verticalPosition === 'top' ? 'flex-start' : (c.verticalPosition === 'bottom' ? 'flex-end' : 'center');
+          const align = c.textAlignment === 'leading' ? 'left' : (c.textAlignment === 'trailing' ? 'right' : 'center');
+          if (p.type === 'cover') {
+            wrap.innerHTML = `
+              ${p.coverImgPath ? `<img class="cover-bg-img" src="${assetURL(p.coverImgPath)}" alt="cover" />` : ''}
+              <div class="cover-overlay" style="justify-content:${vPos};text-align:${align};">
+                <h1 class="cover-book-title">${escapeHTML(p.manifest.title)}</h1>
+                ${p.manifest.subtitle ? `<div class="cover-subtitle">${escapeHTML(p.manifest.subtitle)}</div>` : ''}
+                ${p.manifest.authorName ? `<div class="cover-author">${escapeHTML(p.manifest.authorName)}</div>` : ''}
+              </div>`;
+          } else {
+            wrap.innerHTML = `<div class="cover-overlay" style="justify-content:center;text-align:center;opacity:0.8;">
+              <div style="font-size:13px;line-height:1.8;white-space:pre-wrap;">${escapeHTML(c.backCoverNote || p.manifest.summary || 'Folio · 成册')}</div>
+            </div>`;
+          }
+          frame.appendChild(wrap);
+          return frame;
+        }
+
+        const inner = document.createElement('div');
+        inner.className = 'page-inner';
+        const padV = Math.max(24, Math.min(54, layout.topMargin || 42));
+        const padH = Math.max(20, Math.min(48, layout.leadingMargin || 30));
+        inner.style.padding = `${padV}px ${padH}px`;
+        inner.style.fontSize = `${Math.max(13, Math.min(22, layout.fontSize || 16))}px`;
+        inner.style.lineHeight = `${((layout.fontSize || 16) + (layout.lineSpacing || 9)) / (layout.fontSize || 16)}`;
+        inner.style.letterSpacing = `${layout.letterSpacing || 0.4}px`;
+        inner.style.textAlign = layout.alignment === 'center' ? 'center' : (layout.alignment === 'trailing' ? 'right' : 'left');
+
+        if (p.type === 'titlePage') {
+          inner.style.justifyContent = 'center';
+          inner.style.textAlign = 'center';
+          const d = p.dedication;
+          inner.innerHTML = `
+            <div style="font-size:22px;font-weight:600;margin-bottom:8px;">${escapeHTML(p.manifest.title)}</div>
+            <div style="font-size:13px;color:var(--ink-secondary);margin-bottom:28px;">${escapeHTML(p.manifest.authorName)} · ${escapeHTML(p.manifest.versionNumber || '')}</div>
+            ${d ? `<div style="border-top:1px solid var(--hairline);padding-top:22px;font-size:14px;line-height:1.8;white-space:pre-wrap;">
+              ${d.recipientName ? `<div style="margin-bottom:8px;color:var(--ink-secondary);">赠：${escapeHTML(d.recipientName)}</div>` : ''}
+              <div>${escapeHTML(d.dedicationMessage)}</div>
+              ${d.showGiftCode && d.giftCode ? `<div style="margin-top:12px;font-size:11px;color:var(--ink-secondary);">${escapeHTML(d.giftCode)}</div>` : ''}
+            </div>` : ''}`;
+        } else if (p.type === 'toc') {
+          inner.innerHTML = `<div style="font-size:18px;font-weight:600;margin-bottom:12px;">目录</div>`;
+          const ul = document.createElement('ul');
+          ul.className = 'toc-list';
+          p.entries.forEach(e => {
+            const li = document.createElement('li');
+            li.className = 'toc-item' + (e.isChapter ? ' chapter' : '');
+            li.innerHTML = `<span>${escapeHTML(e.title)}</span><span style="color:var(--ink-secondary);font-size:12px;">${e.pageNum}</span>`;
+            li.onclick = (ev) => { ev.stopPropagation(); currentIndex = e.pageIndex; saveProgress(); renderPages(); };
+            ul.appendChild(li);
+          });
+          inner.appendChild(ul);
+        } else if (p.type === 'chapter') {
+          inner.style.justifyContent = 'center';
+          inner.style.textAlign = 'center';
+          inner.innerHTML = `<div style="font-size:21px;font-weight:600;letter-spacing:0.1em;">${escapeHTML(p.title)}</div>` +
+            (p.subtitle ? `<div style="margin-top:12px;font-size:13px;color:var(--ink-secondary);white-space:pre-wrap;">${escapeHTML(p.subtitle)}</div>` : '');
+        } else if (p.type === 'poem' || p.type === 'prose') {
+          inner.style.justifyContent = layout.verticalPosition === 'center' ? 'center' : 'flex-start';
+          inner.innerHTML = `
+            ${p.title ? `<h2 class="poem-title">${escapeHTML(p.title)}</h2>` : ''}
+            ${p.epigraph ? `<div class="epigraph">${escapeHTML(p.epigraph)}</div>` : ''}
+            <pre class="poem-body">${escapeHTML(p.body)}</pre>
+            ${p.location ? `<div class="meta-footer">${escapeHTML(p.location)}</div>` : ''}`;
+        } else if (p.type === 'imageInsert') {
+          inner.style.justifyContent = 'center';
+          inner.style.textAlign = 'center';
+          inner.innerHTML = `${p.imgPath ? `<img src="${assetURL(p.imgPath)}" style="max-width:100%;max-height:76%;object-fit:contain;margin:0 auto;" />` : ''}` +
+            (p.title ? `<div style="margin-top:12px;font-size:13px;color:var(--ink-secondary);">${escapeHTML(p.title)}</div>` : '');
+        }
+
+        frame.appendChild(inner);
+        if (p.pageNum && layout.showPageNumbers !== false) {
+          const pn = document.createElement('div');
+          pn.className = 'page-number';
+          pn.textContent = String(p.pageNum);
+          frame.appendChild(pn);
+        }
+        return frame;
+      }
+
+      function renderPages() {
+        if (!pages.length) return;
+        const aspect = trimAspect(bookData && bookData.layout && bookData.layout.style);
+        const maxH = Math.min(window.innerHeight - 44, 780);
+        const spreadCount = (twoPageMode && window.innerWidth >= 820) ? 2 : 1;
+        const maxW = Math.floor((window.innerWidth - 40 - (spreadCount === 2 ? 12 : 0)) / spreadCount);
+        let pageH = maxH;
+        let pageW = Math.floor(pageH * aspect);
+        if (pageW > maxW) {
+          pageW = maxW;
+          pageH = Math.floor(pageW / aspect);
+        }
+
+        const spread = document.createElement('div');
+        spread.className = 'spread';
+        spread.appendChild(createPageElement(pages[currentIndex], pageW, pageH));
+        if (spreadCount === 2 && currentIndex + 1 < pages.length) {
+          spread.appendChild(createPageElement(pages[currentIndex + 1], pageW, pageH));
+        }
+
+        stage.innerHTML = '';
+        stage.appendChild(spread);
+        progressLabel.textContent = `${currentIndex + 1} / ${pages.length}`;
+      }
+
+      function stepPage(delta) {
+        const step = (twoPageMode && window.innerWidth >= 820) ? 2 * delta : delta;
+        const next = Math.max(0, Math.min(pages.length - 1, currentIndex + step));
+        if (next !== currentIndex) {
+          currentIndex = next;
+          saveProgress();
+          renderPages();
+        }
+      }
+
+      function saveProgress() {
+        try { localStorage.setItem(`folio_progress_${boot.shareId}`, String(currentIndex)); } catch (_) {}
+      }
+      function restoreProgress() {
+        try {
+          const saved = parseInt(localStorage.getItem(`folio_progress_${boot.shareId}`) || '0', 10);
+          if (!isNaN(saved) && saved >= 0 && saved < pages.length) currentIndex = saved;
+        } catch (_) {}
+      }
+
+      // Controls
+      stage.onclick = (e) => {
+        if (e.target.closest('a,button,input,.toc-item')) return;
+        if (window.getSelection && String(window.getSelection())) return;
+        setToolbar(!toolbarVisible);
+      };
+      document.getElementById('prevZone').onclick = () => stepPage(-1);
+      document.getElementById('nextZone').onclick = () => stepPage(1);
+      document.getElementById('prevBtn').onclick = () => stepPage(-1);
+      document.getElementById('nextBtn').onclick = () => stepPage(1);
+      document.getElementById('tocBtn').onclick = () => tocDrawer.classList.add('open');
+      document.getElementById('closeTocBtn').onclick = () => tocDrawer.classList.remove('open');
+      tocDrawer.onclick = (e) => { if (e.target === tocDrawer) tocDrawer.classList.remove('open'); };
+      document.getElementById('themeBtn').onclick = () => {
+        const dark = document.body.classList.toggle('dark-reader');
+        document.getElementById('themeBtn').textContent = dark ? '日间' : '夜间';
+        renderPages();
+      };
+      spreadBtn.onclick = () => {
+        twoPageMode = !twoPageMode;
+        spreadBtn.textContent = twoPageMode ? '单页' : '双页';
+        renderPages();
+      };
+      document.getElementById('fullBtn').onclick = () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+        } else {
+          document.exitFullscreen && document.exitFullscreen();
+        }
+      };
+      document.getElementById('reportBtn').onclick = async () => {
+        const reason = window.prompt('请输入举报原因（例如：侵权或不当内容）：');
+        if (!reason || !reason.trim()) return;
+        await fetch(`${boot.apiBase}/api/v1/shares/${encodeURIComponent(boot.shareId)}/report`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ reason: reason.trim() })
+        });
+        alert('感谢反馈，我们已记录您的举报。');
+      };
+
+      // Keyboard & Touch Swipe
+      window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT') return;
+        if (e.key === 'ArrowRight' || e.key === 'PageDown') stepPage(1);
+        if (e.key === 'ArrowLeft' || e.key === 'PageUp') stepPage(-1);
+      });
+      let touchStartX = 0;
+      stage.addEventListener('touchstart', (e) => { touchStartX = e.changedTouches[0].clientX; }, { passive: true });
+      stage.addEventListener('touchend', (e) => {
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        if (Math.abs(dx) > 48) stepPage(dx < 0 ? 1 : -1);
+      }, { passive: true });
+      window.addEventListener('resize', () => { if (pages.length) renderPages(); });
+
+      // Initial state dispatch
+      if (boot.notFound) {
+        showState('诗集不存在', '未找到对应的诗集或赠阅链接。');
+      } else if (boot.isRevoked) {
+        showState('分享已撤销', '作者已撤销此诗集赠阅链接。');
+      } else if (boot.isExpired) {
+        showState('链接已过期', '该诗集赠阅链接已超过有效期。');
+      } else if (boot.requiresPasscode) {
+        promptPasscode('');
+      } else {
+        loadContent('');
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -9,6 +9,8 @@ options:
 packages:
   FolioCore:
     path: Packages/FolioCore
+  DesignSystem:
+    path: Packages/DesignSystem
 settings:
   base:
     SWIFT_VERSION: "5.10"
@@ -27,6 +29,7 @@ targets:
       - path: Folio
     dependencies:
       - package: FolioCore
+      - package: DesignSystem
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.folio.poetry.app

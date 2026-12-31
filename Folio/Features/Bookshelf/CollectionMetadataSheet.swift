@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import FolioCore
+import DesignSystem
 
 struct CollectionMetadataSheet: View {
     @Environment(AppSettings.self) private var settings
@@ -16,6 +17,7 @@ struct CollectionMetadataSheet: View {
     @State private var subtitle: String = ""
     @State private var authorName: String = ""
     @State private var summary: String = ""
+    @State private var isMoreExpanded: Bool = false
 
     private var isEditing: Bool { collection != nil }
 
@@ -30,30 +32,29 @@ struct CollectionMetadataSheet: View {
                     )
                 }
 
-                Section(settings.localized("collection.metadata.subtitle")) {
-                    TextField(
-                        "",
-                        text: $subtitle,
-                        prompt: Text(settings.localized("collection.metadata.subtitle.placeholder"))
-                    )
-                }
-
-                Section(settings.localized("collection.metadata.author")) {
-                    TextField(
-                        "",
-                        text: $authorName,
-                        prompt: Text(settings.localized("collection.metadata.author.placeholder"))
-                    )
-                }
-
-                Section(settings.localized("collection.metadata.summary")) {
-                    TextField(
-                        "",
-                        text: $summary,
-                        prompt: Text(settings.localized("collection.metadata.summary.placeholder")),
-                        axis: .vertical
-                    )
-                    .lineLimit(3...6)
+                Section {
+                    DisclosureGroup(
+                        settings.localized("collection.metadata.more_info"),
+                        isExpanded: $isMoreExpanded
+                    ) {
+                        TextField(
+                            settings.localized("collection.metadata.subtitle"),
+                            text: $subtitle,
+                            prompt: Text(settings.localized("collection.metadata.subtitle.placeholder"))
+                        )
+                        TextField(
+                            settings.localized("collection.metadata.author"),
+                            text: $authorName,
+                            prompt: Text(settings.localized("collection.metadata.author.placeholder"))
+                        )
+                        TextField(
+                            settings.localized("collection.metadata.summary"),
+                            text: $summary,
+                            prompt: Text(settings.localized("collection.metadata.summary.placeholder")),
+                            axis: .vertical
+                        )
+                        .lineLimit(3...6)
+                    }
                 }
             }
             .navigationTitle(settings.localized(isEditing ? "collection.metadata.edit_title" : "collection.metadata.new_title"))
@@ -77,8 +78,10 @@ struct CollectionMetadataSheet: View {
                     subtitle = collection.subtitle
                     authorName = collection.authorName
                     summary = collection.summary
+                    isMoreExpanded = true
                 } else {
                     authorName = profiles.first?.penName ?? ""
+                    isMoreExpanded = false
                 }
             }
         }

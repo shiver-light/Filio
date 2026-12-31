@@ -1,11 +1,17 @@
 import SwiftUI
 import SwiftData
+import UIKit
 import FolioCore
 
 /// Lightweight snapshot for deterministic Undo/Redo inside the plain-text poem editor.
 private struct EditorSnapshot: Equatable {
     let title: String
     let body: String
+}
+
+private enum EditorField: Hashable {
+    case title
+    case body
 }
 
 struct PoemEditorView: View {
@@ -15,12 +21,17 @@ struct PoemEditorView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     @Bindable var poem: Poem
+    var isNewDraft: Bool = false
 
+    @FocusState private var focusedField: EditorField?
     @State private var titleText: String = ""
     @State private var bodyText: String = ""
     @State private var isPreviewMode: Bool = false
     @State private var isSaving: Bool = false
+    @State private var saveErrorMessage: String?
     @State private var hasLoaded: Bool = false
+    @State private var hasEverSavedContent: Bool = false
+    @State private var hasInsertedIntoContext: Bool = false
 
     @State private var undoStack: [EditorSnapshot] = []
     @State private var redoStack: [EditorSnapshot] = []
@@ -38,15 +49,24 @@ struct PoemEditorView: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
-                if isPreviewMode {
-                    previewArea
-                } else {
-                    editorArea
+                HStack {
+                    Spacer(minLength: 0)
+                    Group {
+                        if isPreviewMode {
+                            previewArea
+                        } else {
+                            editorArea
+                        }
+                    }
+                    .frame(maxWidth: 680)
+                    Spacer(minLength: 0)
                 }
 
                 statusBar
             }
         }
+        .navigationBarBackButtonHidden(false)
+        .toolbar(.hidden, for: .tabBar)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
@@ -63,6 +83,7 @@ struct PoemEditorView: View {
                         Image(systemName: "arrow.uturn.backward")
                     }
                     .disabled(undoStack.count <= 1)
+                    .keyboardShortcut("z", modifiers: .command)
                     .accessibilityLabel(settings.localized("editor.undo"))
 
                     Button {
@@ -71,6 +92,7 @@ struct PoemEditorView: View {
                         Image(systemName: "arrow.uturn.forward")
                     }
                     .disabled(redoStack.isEmpty)
+                    .keyboardShortcut("z", modifiers: [.command, .shift])
                     .accessibilityLabel(settings.localized("editor.redo"))
                 }
 
@@ -83,8 +105,15 @@ struct PoemEditorView: View {
                     Text(settings.localized(isPreviewMode ? "editor.mode.write" : "editor.mode.preview"))
                         .font(.subheadline)
                 }
+                .keyboardShortcut("p", modifiers: .command)
 
                 Menu {
+                    Button {
+                        pasteFromClipboard()
+                    } label: {
+                        Label(settings.localized("editor.menu.paste"), systemImage: "doc.on.clipboard")
+                    }
+
                     Button {
                         showMetadataSheet = true
                     } label: {
@@ -117,9 +146,29 @@ struct PoemEditorView: View {
         }
         .onAppear {
             loadFromModel()
+            if isNewDraft && !hasEverSavedContent {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+                    focusedField = .body
+                }
+            }
         }
         .onDisappear {
-            flushSaveAndRecordRevision()
+            saveTask?.cancel()
+            let isCompletelyBlank =
+                titleText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                bodyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                poem.epigraph.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                poem.location.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                poem.revisions.isEmpty &&
+                poem.collections.isEmpty
+            // Only discard brand-new blank drafts; never auto-delete an existing poem when cleared.
+            if isNewDraft && !hasEverSavedContent && isCompletelyBlank {
+                if hasInsertedIntoContext {
+                    PoemService.deletePoem(poem, in: modelContext)
+                }
+            } else {
+                flushSaveAndRecordRevision()
+            }
         }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .background || newPhase == .inactive {
@@ -154,6 +203,7 @@ struct PoemEditorView: View {
                     .foregroundStyle(FolioTheme.inkTertiary(for: colorScheme)),
                 axis: .vertical
             )
+            .focused($focusedField, equals: .title)
             .font(FolioTheme.font(settings.defaultFontStyle, size: 22, weight: .medium))
             .foregroundStyle(FolioTheme.inkPrimary(for: colorScheme))
             .padding(.horizontal, 24)
@@ -180,6 +230,7 @@ struct PoemEditorView: View {
                 }
 
                 TextEditor(text: $bodyText)
+                    .focused($focusedField, equals: .body)
                     .font(FolioTheme.font(settings.defaultFontStyle, size: 17))
                     .foregroundStyle(FolioTheme.inkPrimary(for: colorScheme))
                     .lineSpacing(8)
@@ -272,8 +323,18 @@ struct PoemEditorView: View {
                 Text("·")
                 Text(settings.localizedFormat("editor.stats.lines", bodyText.isEmpty ? 0 : bodyText.components(separatedBy: .newlines).count))
                 Spacer()
-                Text(isSaving ? settings.localized("editor.saving") : settings.localized("editor.saved"))
-                    .foregroundStyle(FolioTheme.inkTertiary(for: colorScheme))
+                if saveErrorMessage != nil {
+                    Button {
+                        persistCurrentText()
+                    } label: {
+                        Text(settings.localized("editor.save_failed_retry"))
+                            .foregroundStyle(.red)
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Text(isSaving ? settings.localized("editor.saving") : settings.localized("editor.saved"))
+                        .foregroundStyle(FolioTheme.inkTertiary(for: colorScheme))
+                }
             }
             .font(.caption2)
             .foregroundStyle(FolioTheme.inkSecondary(for: colorScheme))
@@ -289,6 +350,15 @@ struct PoemEditorView: View {
         isApplyingHistory = true
         titleText = poem.title
         bodyText = poem.body
+        if !hasLoaded {
+            hasInsertedIntoContext = (poem.modelContext != nil)
+            hasEverSavedContent = !poem.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                !poem.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                !poem.epigraph.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                !poem.location.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                !poem.revisions.isEmpty ||
+                !poem.collections.isEmpty
+        }
         if !hasLoaded || resetHistory {
             let initial = EditorSnapshot(title: poem.title, body: poem.body)
             undoStack = [initial]
@@ -332,11 +402,39 @@ struct PoemEditorView: View {
 
     private func persistCurrentText() {
         // Never trim title or body; preserve all whitespace, blank lines, and indentation.
-        if poem.title != titleText || poem.body != bodyText {
+        let hasText = !titleText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+            !bodyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if isNewDraft && !hasEverSavedContent && !hasText {
+            return
+        }
+        if hasText {
+            hasEverSavedContent = true
+            if !hasInsertedIntoContext && poem.modelContext == nil {
+                modelContext.insert(poem)
+                hasInsertedIntoContext = true
+            }
+        }
+        if poem.title != titleText || poem.body != bodyText || saveErrorMessage != nil {
             poem.title = titleText
             poem.body = bodyText
             poem.updatedAt = Date()
-            try? modelContext.save()
+            do {
+                try modelContext.save()
+                saveErrorMessage = nil
+            } catch {
+                saveErrorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func pasteFromClipboard() {
+        guard let pasted = UIPasteboard.general.string, !pasted.isEmpty else { return }
+        if bodyText.isEmpty {
+            bodyText = pasted
+        } else if bodyText.hasSuffix("\n") {
+            bodyText += pasted
+        } else {
+            bodyText += "\n" + pasted
         }
     }
 

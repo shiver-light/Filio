@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import FolioCore
+import DesignSystem
 
 private enum CollectionDetailMode: String, CaseIterable, Identifiable {
     case arrange
@@ -14,11 +15,14 @@ struct CollectionDetailView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(\.modelContext) private var modelContext
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dismiss) private var dismiss
 
     @Bindable var collection: Collection
+    var initialOpenSelectPoems: Bool = false
 
     @State private var mode: CollectionDetailMode = .arrange
+    @State private var didTriggerInitialSelect = false
     @State private var showEditMetadata = false
     @State private var showCoverEditor = false
     @State private var showTypesettingEditor = false
@@ -45,22 +49,58 @@ struct CollectionDetailView: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
-                modePicker
-                    .padding(.horizontal, 20)
-                    .padding(.top, 8)
-                    .padding(.bottom, 10)
+                collectionHeader
+                    .padding(.horizontal, FolioSpacing.lg)
+                    .padding(.vertical, FolioSpacing.sm)
 
-                Rectangle()
-                    .fill(FolioTheme.hairline(for: colorScheme))
-                    .frame(height: 0.5)
+                FolioHairline()
 
-                switch mode {
-                case .arrange:
-                    arrangeView
-                case .toc:
-                    tocView
-                case .preview:
-                    previewView
+                if horizontalSizeClass == .regular {
+                    HStack(spacing: 0) {
+                        VStack(spacing: 0) {
+                            FolioSegmentedBar(
+                                items: [CollectionDetailMode.arrange, .toc],
+                                selection: $mode
+                            ) { tab in
+                                settings.localized("collection.detail.\(tab.rawValue)")
+                            }
+                            .padding(.horizontal, 20)
+                            .padding(.top, 10)
+                            .padding(.bottom, 10)
+
+                            FolioHairline()
+
+                            if mode == .toc {
+                                tocView
+                            } else {
+                                arrangeView
+                            }
+                        }
+                        .frame(maxWidth: 420)
+
+                        Rectangle()
+                            .fill(FolioColors.hairline(colorScheme))
+                            .frame(width: 0.5)
+
+                        previewView
+                            .frame(maxWidth: .infinity)
+                    }
+                } else {
+                    modePicker
+                        .padding(.horizontal, 20)
+                        .padding(.top, 10)
+                        .padding(.bottom, 10)
+
+                    FolioHairline()
+
+                    switch mode {
+                    case .arrange:
+                        arrangeView
+                    case .toc:
+                        tocView
+                    case .preview:
+                        previewView
+                    }
                 }
             }
         }
@@ -153,8 +193,14 @@ struct CollectionDetailView: View {
         .navigationDestination(isPresented: $showReader) {
             BookReaderView(collection: collection)
         }
+        .onAppear {
+            if initialOpenSelectPoems && !didTriggerInitialSelect {
+                didTriggerInitialSelect = true
+                showSelectPoems = true
+            }
+        }
         .sheet(isPresented: $showSelectPoems) {
-            SelectPoemsSheet(collection: collection)
+            SelectPoemsSheet(collection: collection, isInitialSelection: initialOpenSelectPoems)
         }
         .sheet(item: $editingNode) { node in
             CollectionNodeEditorSheet(node: node)
@@ -168,6 +214,93 @@ struct CollectionDetailView: View {
         } message: {
             Text(settings.localized("bookshelf.delete.confirm.message"))
         }
+    }
+
+    // MARK: - Collection Header (Demo-aligned centered cover + dual action buttons)
+
+    private var collectionHeader: some View {
+        VStack(spacing: FolioSpacing.md) {
+            BookCoverView(
+                title: collection.title,
+                subtitle: collection.subtitle,
+                authorName: collection.authorName,
+                coverStyle: collection.coverStyle,
+                untitledLabel: settings.localized("manuscripts.untitled")
+            )
+            .frame(width: 140)
+            .clipShape(RoundedRectangle(cornerRadius: 4))
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.25 : 0.08), radius: 6, x: 2, y: 4)
+            .onTapGesture {
+                showCoverEditor = true
+            }
+
+            VStack(spacing: 6) {
+                Text(collection.title.isEmpty ? settings.localized("manuscripts.untitled") : collection.title)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(FolioColors.inkPrimary(colorScheme))
+                    .multilineTextAlignment(.center)
+
+                let metaParts = [
+                    collection.authorName.isEmpty ? nil : collection.authorName,
+                    settings.localizedFormat("bookshelf.item_count", collection.items.count)
+                ].compactMap { $0 }
+                Text(metaParts.joined(separator: " · "))
+                    .font(.system(size: 13))
+                    .foregroundStyle(FolioColors.inkSecondary(colorScheme))
+            }
+
+            HStack(spacing: 10) {
+                Button {
+                    showReader = true
+                } label: {
+                    Text(settings.localized("bookshelf.read"))
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(FolioPrimaryButtonStyle())
+
+                Button {
+                    showSelectPoems = true
+                } label: {
+                    Label(settings.localized("collection.arrange.add_poems"), systemImage: "plus")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(FolioPrimaryButtonStyle(isSecondary: true))
+            }
+
+            // Direct visible entry points for Cover Design, Typesetting, Editions, and Share/PDF
+            HStack(spacing: 0) {
+                quickToolButton(icon: "paintbrush", label: settings.localized("cover.editor.title")) {
+                    showCoverEditor = true
+                }
+                quickToolButton(icon: "textformat", label: settings.localized("typesetting.editor.title")) {
+                    showTypesettingEditor = true
+                }
+                quickToolButton(icon: "checkmark.seal", label: settings.localized("edition.list.title")) {
+                    showEditions = true
+                }
+                quickToolButton(icon: "square.and.arrow.up", label: settings.localized("pdf.export.title")) {
+                    showPDFExport = true
+                }
+            }
+            .padding(.top, 4)
+        }
+        .padding(.top, 4)
+    }
+
+    private func quickToolButton(icon: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 16))
+                Text(label)
+                    .font(.caption2)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(FolioColors.inkSecondary(colorScheme))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - Mode Picker

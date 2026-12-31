@@ -10,31 +10,31 @@ public enum FolioTheme {
     // MARK: - Colors
 
     public static func paperBackground(for scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(hex: "#161614") : Color(hex: "#FAF8F4")
+        scheme == .dark ? Color(hex: "#161614") : Color(hex: "#F8F6F1")
     }
 
     public static func surfaceSecondary(for scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(hex: "#1F1E1B") : Color(hex: "#F2EFE9")
+        scheme == .dark ? Color(hex: "#1F1E1B") : Color(hex: "#EEE8DE")
     }
 
     public static func inkPrimary(for scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(hex: "#EAE6DF") : Color(hex: "#1E1D1A")
+        scheme == .dark ? Color(hex: "#EAE6DF") : Color(hex: "#292722")
     }
 
     public static func inkSecondary(for scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(hex: "#9E998E") : Color(hex: "#6E6A63")
+        scheme == .dark ? Color(hex: "#AEA89D") : Color(hex: "#77746C")
     }
 
     public static func inkTertiary(for scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(hex: "#68645B") : Color(hex: "#A39E93")
+        scheme == .dark ? Color(hex: "#7D786E") : Color(hex: "#A39E93")
     }
 
     public static func accentLiterary(for scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(hex: "#C29B75") : Color(hex: "#7A5C43")
+        scheme == .dark ? Color(hex: "#C29B75") : Color(hex: "#765D46")
     }
 
     public static func hairline(for scheme: ColorScheme) -> Color {
-        inkTertiary(for: scheme).opacity(0.28)
+        scheme == .dark ? inkTertiary(for: scheme).opacity(0.28) : Color(hex: "#E4DFD5")
     }
 
     // MARK: - Typography

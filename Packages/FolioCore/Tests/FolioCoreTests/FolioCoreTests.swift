@@ -516,4 +516,32 @@ final class FolioCoreTests: XCTestCase {
         XCTAssertEqual(mergeSummary.poemsRestored, 0)
         XCTAssertEqual((try freshContext.fetch(FetchDescriptor<Poem>())).count, 2)
     }
+
+    func testPoemSortingAndBatchDelete() throws {
+        let now = Date()
+        let pA = Poem(title: "B 诗", body: "b", createdAt: now.addingTimeInterval(-100), updatedAt: now.addingTimeInterval(-10))
+        let pB = Poem(title: "A 诗", body: "a", createdAt: now.addingTimeInterval(-200), updatedAt: now)
+        context.insert(pA)
+        context.insert(pB)
+
+        XCTAssertEqual(PoemService.sortPoems([pA, pB], by: .updatedAt).map(\.id), [pB.id, pA.id])
+        XCTAssertEqual(PoemService.sortPoems([pA, pB], by: .createdAt).map(\.id), [pA.id, pB.id])
+        XCTAssertEqual(PoemService.sortPoems([pA, pB], by: .title).map(\.id), [pB.id, pA.id])
+
+        PoemService.deletePoems([pA, pB], in: context)
+        XCTAssertTrue(((try? context.fetch(FetchDescriptor<Poem>())) ?? []).isEmpty)
+    }
+
+    func testRevisionLineDiffAndSchemaVersion() throws {
+        XCTAssertEqual(FolioSchemaV1.versionIdentifier, Schema.Version(1, 0, 0))
+
+        let oldBody = "第一行\n旧的第二行\n第三行"
+        let newBody = "第一行\n新的第二行\n第三行\n新增第四行"
+        let diff = PoemService.computeLineDiff(from: oldBody, to: newBody)
+
+        XCTAssertTrue(diff.contains { $0.kind == .removed && $0.text == "旧的第二行" })
+        XCTAssertTrue(diff.contains { $0.kind == .added && $0.text == "新的第二行" })
+        XCTAssertTrue(diff.contains { $0.kind == .added && $0.text == "新增第四行" })
+        XCTAssertTrue(diff.contains { $0.kind == .unchanged && $0.text == "第一行" })
+    }
 }

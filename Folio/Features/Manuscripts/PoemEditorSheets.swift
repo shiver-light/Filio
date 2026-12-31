@@ -104,39 +104,43 @@ struct PoemRevisionsSheet: View {
                 } else {
                     List {
                         ForEach(poem.sortedRevisions) { revision in
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack {
-                                    Text(revision.title.isEmpty ? settings.localized("manuscripts.untitled") : revision.title)
-                                        .font(FolioTheme.font(settings.defaultFontStyle, size: 16, weight: .medium))
-                                    Spacer()
-                                    Text(revision.createdAt.formatted(date: .abbreviated, time: .shortened))
-                                        .font(.caption2)
-                                        .foregroundStyle(FolioTheme.inkTertiary(for: colorScheme))
+                            NavigationLink {
+                                PoemRevisionDetailView(poem: poem, revision: revision) {
+                                    revisionToRestore = revision
                                 }
-
-                                if !revision.body.isEmpty {
-                                    Text(revision.body)
-                                        .font(FolioTheme.font(settings.defaultFontStyle, size: 13))
-                                        .foregroundStyle(FolioTheme.inkSecondary(for: colorScheme))
-                                        .lineLimit(3)
-                                }
-
-                                HStack {
-                                    if !revision.note.isEmpty {
-                                        Text(revision.note)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack {
+                                        Text(revision.title.isEmpty ? settings.localized("manuscripts.untitled") : revision.title)
+                                            .font(FolioTheme.font(settings.defaultFontStyle, size: 16, weight: .medium))
+                                        Spacer()
+                                        Text(revision.createdAt.formatted(date: .abbreviated, time: .shortened))
                                             .font(.caption2)
                                             .foregroundStyle(FolioTheme.inkTertiary(for: colorScheme))
                                     }
-                                    Spacer()
-                                    Button(settings.localized("editor.revisions.restore")) {
-                                        revisionToRestore = revision
+
+                                    if !revision.body.isEmpty {
+                                        Text(revision.body)
+                                            .font(FolioTheme.font(settings.defaultFontStyle, size: 13))
+                                            .foregroundStyle(FolioTheme.inkSecondary(for: colorScheme))
+                                            .lineLimit(3)
                                     }
-                                    .font(.caption)
-                                    .foregroundStyle(FolioTheme.accentLiterary(for: colorScheme))
+
+                                    HStack {
+                                        if !revision.note.isEmpty {
+                                            Text(revision.note)
+                                                .font(.caption2)
+                                                .foregroundStyle(FolioTheme.inkTertiary(for: colorScheme))
+                                        }
+                                        Spacer()
+                                        Text(settings.localized("editor.revisions.view_diff"))
+                                            .font(.caption2)
+                                            .foregroundStyle(FolioTheme.accentLiterary(for: colorScheme))
+                                    }
+                                    .padding(.top, 2)
                                 }
-                                .padding(.top, 2)
+                                .padding(.vertical, 4)
                             }
-                            .padding(.vertical, 4)
                         }
                     }
                 }
@@ -183,6 +187,80 @@ struct PoemRevisionsSheet: View {
                 }
             } message: { _ in
                 Text(settings.localized("editor.revisions.restore.confirm"))
+            }
+        }
+    }
+}
+
+private struct PoemRevisionDetailView: View {
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.colorScheme) private var colorScheme
+
+    let poem: Poem
+    let revision: PoemRevision
+    let onRestore: () -> Void
+
+    @State private var showDiff = true
+
+    private var diffLines: [RevisionDiffLine] {
+        PoemService.computeLineDiff(from: revision.body, to: poem.body)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Picker("", selection: $showDiff) {
+                    Text(settings.localized("editor.revisions.diff_mode")).tag(true)
+                    Text(settings.localized("editor.revisions.full_mode")).tag(false)
+                }
+                .pickerStyle(.segmented)
+
+                Text(revision.title.isEmpty ? settings.localized("manuscripts.untitled") : revision.title)
+                    .font(FolioTheme.font(settings.defaultFontStyle, size: 22, weight: .medium))
+
+                if showDiff {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(diffLines) { line in
+                            HStack(alignment: .top, spacing: 8) {
+                                Text(line.kind == .added ? "+" : (line.kind == .removed ? "−" : " "))
+                                    .font(.caption.monospaced())
+                                    .foregroundStyle(
+                                        line.kind == .added ? Color.green :
+                                        (line.kind == .removed ? Color.red : FolioTheme.inkTertiary(for: colorScheme))
+                                    )
+                                Text(line.text.isEmpty ? " " : line.text)
+                                    .font(FolioTheme.font(settings.defaultFontStyle, size: 15))
+                                    .foregroundStyle(
+                                        line.kind == .removed ? FolioTheme.inkTertiary(for: colorScheme) : FolioTheme.inkPrimary(for: colorScheme)
+                                    )
+                                    .strikethrough(line.kind == .removed)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .padding(.vertical, 2)
+                            .padding(.horizontal, 6)
+                            .background(
+                                line.kind == .added ? Color.green.opacity(0.08) :
+                                (line.kind == .removed ? Color.red.opacity(0.08) : Color.clear)
+                            )
+                        }
+                    }
+                } else {
+                    Text(revision.body)
+                        .font(FolioTheme.font(settings.defaultFontStyle, size: 16))
+                        .lineSpacing(8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(24)
+        }
+        .background(FolioTheme.paperBackground(for: colorScheme))
+        .navigationTitle(revision.createdAt.formatted(date: .abbreviated, time: .shortened))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(settings.localized("editor.revisions.restore")) {
+                    onRestore()
+                }
             }
         }
     }

@@ -14,13 +14,13 @@
 
 | 语义 Token | 浅色模式（Light） | 深色模式（Dark） | 用途 |
 |---|---|---|---|
-| `paperBackground` | `#FAF8F4`（温润米白） | `#161614`（深夜墨纸） | 主页面与创作纸张背景 |
-| `surfaceSecondary` | `#F2EFE9`（浅暖灰） | `#1F1E1B`（深炭灰） | 次级容器、输入框底色、筛选胶囊 |
-| `inkPrimary` | `#1E1D1A`（墨黑） | `#EAE6DF`（暖白墨） | 主标题、正文文字 |
-| `inkSecondary` | `#6E6A63`（石青暖灰） | `#9E998E`（浅暖灰） | 摘要、时间戳、次级说明 |
-| `inkTertiary` | `#A39E93`（淡铅灰） | `#68645B`（暗铅灰） | 占位符、细分割线 |
-| `accentLiterary` | `#7A5C43`（温润褐/朱砂赭） | `#C29B75`（浅赭金） | 克制的交互高亮与选中态 |
-| `hairline` | `inkTertiary @ 25%` | `inkTertiary @ 25%` | 细分割线 |
+| `paperBackground` | `#F8F6F1`（温润米白） | `#161614`（深夜墨纸） | 主页面与创作纸张背景 |
+| `surfaceSecondary` | `#EEE8DE`（浅暖灰） | `#1F1E1B`（深炭灰） | 次级容器、按钮底色 |
+| `inkPrimary` | `#292722`（墨黑） | `#EAE6DF`（暖白墨） | 主标题、正文文字 |
+| `inkSecondary` | `#77746C`（石青暖灰） | `#AEA89D`（浅暖灰） | 摘要、时间戳、次级说明 |
+| `inkTertiary` | `#A39E93`（淡铅灰） | `#7D786E`（暗铅灰） | 占位符、细分割线 |
+| `accentLiterary` | `#765D46`（温润褐） | `#C29B75`（浅赭金） | 主按钮与选中态高亮 |
+| `hairline` | `#E4DFD5` | `inkTertiary @ 28%` | 细分割线 |
 
 ### 阅读纸张预设色板
 - 素白宣纸 `#FCFBF8`
@@ -73,3 +73,15 @@
 - **书架**：双列书籍封面网格，共用 `BookCoverView`（`3 : 4.2` 真实书籍比例、左侧书脊折痕与 6 套文学装帧模板）；点击封面默认进入阅读器，长按菜单可进入编排、封面设计、编辑信息、复制或删除。
 - **封面与正文排版编辑器**：上方实时预览区 + 下方参数表单，分别支持 6 套封面模板/图片裁剪/文字版式与全球/单首诗局部正文排版，修改即时持久化。
 - **阅读器**：全屏 `TabView(.page)` 翻页（阅读顺序：封面→扉页→题赠→序言→目录→正文→后记→封底），默认隐藏工具栏；单击页面中央显隐极简浮层（返回、进入诗集编辑、阅读设置、目录跳转、上下页与页码进度）。阅读设置的深色模式与字号缩放仅影响阅读体验，不改动诗集本身的出版版式。
+
+---
+
+## 5. DesignSystem 与多设备适配规范（UI 1.2）
+
+- **独立模块**：`Packages/DesignSystem` 统一导出 `FolioColors`、`FolioSpacing`、`FolioRadius`、`FolioHairline`、`FolioPrimaryButtonStyle`、`FolioSegmentedBar` 与 `FolioEmptyStateView`。
+- **iPad 适配**：
+  - 书架使用自适应封面列数（`GridItem(.adaptive(minimum: 165, maximum: 210))`）。
+  - 手稿使用 `NavigationSplitView` 左侧列表 + 右侧编辑器分栏；编辑器限制正文最大宽度为 `680pt` 并支持 `⌘Z` / `⇧⌘Z` / `⌘P` 外接键盘快捷键。
+  - 诗集详情使用编排/目录与实时预览双栏布局。
+  - 阅读器在宽屏（宽度 `>= 760pt`）自动切换为双页对开阅读模式，并响应系统 `accessibilityReduceMotion`。
+- **国际化与无障碍**：全部界面文案由 `Folio/Resources/Localizable.xcstrings`（String Catalog）统一管理，支持 Dynamic Type 与 VoiceOver 标签。

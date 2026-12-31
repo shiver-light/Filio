@@ -10,6 +10,34 @@ public enum PoemFilter: String, CaseIterable, Identifiable, Sendable {
     public var id: String { rawValue }
 }
 
+/// Manuscript sort options.
+public enum PoemSortOrder: String, CaseIterable, Identifiable, Sendable {
+    case updatedAt
+    case createdAt
+    case title
+
+    public var id: String { rawValue }
+}
+
+/// Line-level diff entry comparing a historical revision against the current manuscript.
+public struct RevisionDiffLine: Identifiable, Equatable, Sendable {
+    public enum Kind: Equatable, Sendable {
+        case unchanged
+        case added
+        case removed
+    }
+
+    public let id: Int
+    public let kind: Kind
+    public let text: String
+
+    public init(id: Int, kind: Kind, text: String) {
+        self.id = id
+        self.kind = kind
+        self.text = text
+    }
+}
+
 /// Business logic for manuscript filtering, revision history, and collection linking.
 public enum PoemService {
     /// Filters poems by collection status and search query (title, body, epigraph, location).
@@ -37,6 +65,20 @@ public enum PoemService {
             poem.body.lowercased().contains(lowered) ||
             poem.epigraph.lowercased().contains(lowered) ||
             poem.location.lowercased().contains(lowered)
+        }
+    }
+
+    /// Sorts poems by updatedAt, createdAt, or title.
+    public static func sortPoems(_ poems: [Poem], by order: PoemSortOrder) -> [Poem] {
+        switch order {
+        case .updatedAt:
+            return poems.sorted { $0.updatedAt > $1.updatedAt }
+        case .createdAt:
+            return poems.sorted { $0.createdAt > $1.createdAt }
+        case .title:
+            return poems.sorted {
+                $0.title.localizedStandardCompare($1.title) == .orderedAscending
+            }
         }
     }
 
@@ -168,6 +210,14 @@ public enum PoemService {
         try? context.save()
     }
 
+    /// Batch-deletes multiple poem manuscripts and cleans up all CollectionItem references.
+    @MainActor
+    public static func deletePoems(_ poems: [Poem], in context: ModelContext) {
+        for poem in poems {
+            deletePoem(poem, in: context)
+        }
+    }
+
     /// Creates a new Collection draft.
     @MainActor
     public static func createCollection(
@@ -184,5 +234,36 @@ public enum PoemService {
         context.insert(collection)
         try? context.save()
         return collection
+    }
+
+    /// Computes a line-by-line diff from `oldText` (revision) to `newText` (current manuscript) using `CollectionDifference`.
+    public static func computeLineDiff(from oldText: String, to newText: String) -> [RevisionDiffLine] {
+        let oldLines = oldText.components(separatedBy: .newlines)
+        let newLines = newText.components(separatedBy: .newlines)
+        let diff = newLines.difference(from: oldLines)
+
+        var removedOffsets = Set<Int>()
+        var insertedOffsets = Set<Int>()
+        for change in diff {
+            switch change {
+            case .remove(let offset, _, _):
+                removedOffsets.insert(offset)
+            case .insert(let offset, _, _):
+                insertedOffsets.insert(offset)
+            }
+        }
+
+        var result: [RevisionDiffLine] = []
+        var nextID = 0
+        for (idx, line) in oldLines.enumerated() where removedOffsets.contains(idx) {
+            result.append(RevisionDiffLine(id: nextID, kind: .removed, text: line))
+            nextID += 1
+        }
+        for (idx, line) in newLines.enumerated() {
+            let kind: RevisionDiffLine.Kind = insertedOffsets.contains(idx) ? .added : .unchanged
+            result.append(RevisionDiffLine(id: nextID, kind: kind, text: line))
+            nextID += 1
+        }
+        return result
     }
 }

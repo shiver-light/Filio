@@ -16,10 +16,11 @@
 		34E43E92758BAA9421E7497B /* BookPageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2225F61D987E515F8DD361AB /* BookPageView.swift */; };
 		41C619474F62096741A991AA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 24DDA8F196ACFB043EA613E8 /* Assets.xcassets */; };
 		43864667041C6E0A241BD185 /* BookReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A1FE21A7518DA599E11132B /* BookReaderView.swift */; };
-		492B1E312C1E2D1FBAF55AE7 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 04B35D2E6B475B5F8BEE3CD1 /* Localizable.strings */; };
 		4C816E7ED4091D7E8D529B2B /* RootTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD7FFDB59842D513884F9B46 /* RootTabView.swift */; };
 		4FF862D239D685675C901BD2 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C2CFA125AFED333B13901F8 /* AppSettings.swift */; };
+		5477C797109972B7DF15E4C3 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = BA5436DFCCF18BD94C6B09B4 /* Localizable.xcstrings */; };
 		5D66D20231FB94CF147E9066 /* FolioCore in Frameworks */ = {isa = PBXBuildFile; productRef = B6A8CA359CE44514A50D825D /* FolioCore */; };
+		67CCE0A5B8A3B6D30755169C /* DesignSystem in Frameworks */ = {isa = PBXBuildFile; productRef = E359AAECE5A34B87299E4DF3 /* DesignSystem */; };
 		6F69E4D38D16BE53510508CE /* TypesettingEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E5BA672426D94EDC7E9ECB /* TypesettingEditorView.swift */; };
 		75D094E7EEDB89E8C829215B /* BookCoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0395FC813ABB179D1B38C83 /* BookCoverView.swift */; };
 		8102381BFCB5D7FBF40C6988 /* PoemEditorSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4DBCCB6D13D6BA114FC6A0B /* PoemEditorSheets.swift */; };
@@ -56,7 +57,6 @@
 		4607FC31A9DBC400DA8A91BA /* BookshelfView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookshelfView.swift; sourceTree = "<group>"; };
 		5B8BAAD0990BFEBF5AC22207 /* Folio.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Folio.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		6BB51A125EC50A54621232F6 /* FolioTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = FolioTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		7B70B8D417876E55A95E47A0 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		7C2CFA125AFED333B13901F8 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		88E736E10A3E272DD912AF5C /* FolioCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FolioCore; path = Packages/FolioCore; sourceTree = SOURCE_ROOT; };
 		89F776A20972B1E094982F3D /* CollectionArrangeSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollectionArrangeSheets.swift; sourceTree = "<group>"; };
@@ -65,11 +65,12 @@
 		9C8811E91C8E818EA4B89F93 /* PoemEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PoemEditorView.swift; sourceTree = "<group>"; };
 		9F04094A9F37C32B61006C6A /* PoemImageShareSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PoemImageShareSheet.swift; sourceTree = "<group>"; };
 		9F48DA7EB5EFF6289D105F0A /* ManuscriptsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManuscriptsView.swift; sourceTree = "<group>"; };
+		BA5436DFCCF18BD94C6B09B4 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		C0395FC813ABB179D1B38C83 /* BookCoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookCoverView.swift; sourceTree = "<group>"; };
 		C1EDE4115686846798F9EA80 /* CollectionDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollectionDetailView.swift; sourceTree = "<group>"; };
 		C6C01D2D8E1F7BFD0E16617C /* EditionListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditionListView.swift; sourceTree = "<group>"; };
 		CD7FFDB59842D513884F9B46 /* RootTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootTabView.swift; sourceTree = "<group>"; };
-		D02FB4DB7CFC023429352FB8 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		D4D69DE5BD8CE0F85D6FD99C /* DesignSystem */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DesignSystem; path = Packages/DesignSystem; sourceTree = SOURCE_ROOT; };
 		D7BC05CCE201B5F33FCA28FF /* BackupRestoreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupRestoreView.swift; sourceTree = "<group>"; };
 		E4DBCCB6D13D6BA114FC6A0B /* PoemEditorSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PoemEditorSheets.swift; sourceTree = "<group>"; };
 		E9CC32EA0F150B2CDA27B3A6 /* SampleLibrarySeeder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleLibrarySeeder.swift; sourceTree = "<group>"; };
@@ -84,6 +85,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				5D66D20231FB94CF147E9066 /* FolioCore in Frameworks */,
+				67CCE0A5B8A3B6D30755169C /* DesignSystem in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -168,6 +170,7 @@
 		6B8521CC72CDF06426DFDBDE /* Packages */ = {
 			isa = PBXGroup;
 			children = (
+				D4D69DE5BD8CE0F85D6FD99C /* DesignSystem */,
 				88E736E10A3E272DD912AF5C /* FolioCore */,
 			);
 			path = Packages;
@@ -198,8 +201,8 @@
 			isa = PBXGroup;
 			children = (
 				24DDA8F196ACFB043EA613E8 /* Assets.xcassets */,
+				BA5436DFCCF18BD94C6B09B4 /* Localizable.xcstrings */,
 				8E3ADFB7FA799906F18D1B5C /* PrivacyInfo.xcprivacy */,
-				04B35D2E6B475B5F8BEE3CD1 /* Localizable.strings */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -238,6 +241,7 @@
 			name = Folio;
 			packageProductDependencies = (
 				B6A8CA359CE44514A50D825D /* FolioCore */,
+				E359AAECE5A34B87299E4DF3 /* DesignSystem */,
 			);
 			productName = Folio;
 			productReference = 5B8BAAD0990BFEBF5AC22207 /* Folio.app */;
@@ -293,6 +297,7 @@
 			mainGroup = 167E3E30A49919FD8D56D74D;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				6EB4E0D8E8CC81F4127A902D /* XCLocalSwiftPackageReference "Packages/DesignSystem" */,
 				74FF510DB06E5047D22D174A /* XCLocalSwiftPackageReference "Packages/FolioCore" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -312,7 +317,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				41C619474F62096741A991AA /* Assets.xcassets in Resources */,
-				492B1E312C1E2D1FBAF55AE7 /* Localizable.strings in Resources */,
+				5477C797109972B7DF15E4C3 /* Localizable.xcstrings in Resources */,
 				FB262CB8131C6DA8B16C91DB /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -365,18 +370,6 @@
 			targetProxy = D3324344F318CB5AD9CFD593 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
-
-/* Begin PBXVariantGroup section */
-		04B35D2E6B475B5F8BEE3CD1 /* Localizable.strings */ = {
-			isa = PBXVariantGroup;
-			children = (
-				7B70B8D417876E55A95E47A0 /* en */,
-				D02FB4DB7CFC023429352FB8 /* zh-Hans */,
-			);
-			name = Localizable.strings;
-			sourceTree = "<group>";
-		};
-/* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
 		1F56EB963860C7169EDF99BD /* Release */ = {
@@ -623,6 +616,10 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
+		6EB4E0D8E8CC81F4127A902D /* XCLocalSwiftPackageReference "Packages/DesignSystem" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/DesignSystem;
+		};
 		74FF510DB06E5047D22D174A /* XCLocalSwiftPackageReference "Packages/FolioCore" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/FolioCore;
@@ -637,6 +634,10 @@
 		B6A8CA359CE44514A50D825D /* FolioCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = FolioCore;
+		};
+		E359AAECE5A34B87299E4DF3 /* DesignSystem */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = DesignSystem;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

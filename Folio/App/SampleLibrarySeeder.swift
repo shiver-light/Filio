@@ -2,10 +2,21 @@ import Foundation
 import SwiftData
 import FolioCore
 
-/// Original literary sample poems and collection for first-launch onboarding or App Store screenshots.
+/// Original literary sample poems and collection for testing and UI acceptance.
 enum SampleLibrarySeeder {
+    static let sampleCollectionTitle = "冬夜与海风"
+    static let sampleAuthorName = "成册示例"
+
+    @MainActor
+    static func hasSampleCollection(in context: ModelContext) -> Bool {
+        let collections = (try? context.fetch(FetchDescriptor<Collection>())) ?? []
+        return collections.contains { $0.title == sampleCollectionTitle && $0.authorName == sampleAuthorName }
+    }
+
     @MainActor
     static func seedOriginalSampleCollection(in context: ModelContext) {
+        guard !hasSampleCollection(in: context) else { return }
+
         let p1 = Poem(
             title: "冬夜窗前",
             body: "灯影落在旧书脊上，\n窗外有极轻的雪声。\n\n  我们把未寄出的句子\n  折进同一枚书签。",
@@ -26,9 +37,9 @@ enum SampleLibrarySeeder {
         context.insert(p3)
 
         let collection = CollectionService.createCollection(
-            title: "冬夜与海风",
+            title: sampleCollectionTitle,
             subtitle: "私人诗选 · 乙编",
-            authorName: "成册示例",
+            authorName: sampleAuthorName,
             summary: "收录三首关于冬夜、书信与留白的短诗。",
             in: context
         )
@@ -52,6 +63,27 @@ enum SampleLibrarySeeder {
             to: collection,
             in: context
         )
+        try? context.save()
+    }
+
+    @MainActor
+    static func clearSampleCollection(in context: ModelContext) {
+        let collections = (try? context.fetch(FetchDescriptor<Collection>())) ?? []
+        let sampleCollections = collections.filter { $0.title == sampleCollectionTitle && $0.authorName == sampleAuthorName }
+
+        var samplePoems: [Poem] = []
+        for col in sampleCollections {
+            for item in col.items {
+                if let poem = item.poem {
+                    samplePoems.append(poem)
+                }
+            }
+            CollectionService.deleteCollection(col, in: context)
+        }
+
+        for poem in samplePoems where poem.collections.isEmpty {
+            PoemService.deletePoem(poem, in: context)
+        }
         try? context.save()
     }
 }

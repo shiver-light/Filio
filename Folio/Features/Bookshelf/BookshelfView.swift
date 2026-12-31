@@ -1,16 +1,18 @@
 import SwiftUI
 import SwiftData
 import FolioCore
+import DesignSystem
 
 private enum BookshelfDestination: Hashable {
     case reader(Collection)
-    case detail(Collection)
+    case detail(Collection, openSelectPoems: Bool)
 }
 
 struct BookshelfView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(\.modelContext) private var modelContext
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Query(sort: \Collection.updatedAt, order: .reverse) private var collections: [Collection]
 
     @State private var ownership: CollectionOwnership = .mine
@@ -26,29 +28,53 @@ struct BookshelfView: View {
     var body: some View {
         NavigationStack(path: $navigationPath) {
             ZStack {
-                FolioTheme.paperBackground(for: colorScheme)
+                FolioColors.paper(colorScheme)
                     .ignoresSafeArea()
 
                 VStack(spacing: 0) {
-                    ownershipPicker
-                        .padding(.horizontal, 20)
-                        .padding(.top, 8)
-                        .padding(.bottom, 12)
+                    // Demo-style header: large title + right filled action pill
+                    HStack(alignment: .center) {
+                        Text(settings.localized("bookshelf.title"))
+                            .font(.system(size: 32, weight: .bold))
+                            .tracking(-0.8)
+                            .foregroundStyle(FolioColors.inkPrimary(colorScheme))
+                        Spacer()
+                        if ownership == .mine {
+                            Button {
+                                showCreateSheet = true
+                            } label: {
+                                Label(settings.localized("bookshelf.new"), systemImage: "plus")
+                            }
+                            .buttonStyle(FolioPrimaryButtonStyle())
+                        }
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.top, 14)
+                    .padding(.bottom, 12)
 
-                    Rectangle()
-                        .fill(FolioTheme.hairline(for: colorScheme))
-                        .frame(height: 0.5)
+                    FolioSegmentedBar(
+                        items: CollectionOwnership.allCases,
+                        selection: $ownership
+                    ) { item in
+                        settings.localized(item == .mine ? "bookshelf.segment.mine" : "bookshelf.segment.gifted")
+                    }
+                    .padding(.horizontal, 24)
 
-                    if filteredCollections.isEmpty {
-                        emptyState
+                    FolioHairline()
+
+                    if ownership == .gifted && filteredCollections.isEmpty {
+                        FolioEmptyStateView(
+                            systemImage: "gift",
+                            title: settings.localized("bookshelf.empty.gifted.title"),
+                            subtitle: settings.localized("bookshelf.empty.gifted.subtitle")
+                        )
                     } else {
                         ScrollView {
                             LazyVGrid(
-                                columns: [
-                                    GridItem(.flexible(), spacing: 20),
-                                    GridItem(.flexible(), spacing: 20)
-                                ],
-                                spacing: 24
+                                columns: horizontalSizeClass == .regular
+                                    ? [GridItem(.adaptive(minimum: 165, maximum: 210), spacing: 24)]
+                                    : [GridItem(.flexible(), spacing: 20), GridItem(.flexible(), spacing: 20)],
+                                spacing: 25
                             ) {
                                 ForEach(filteredCollections) { collection in
                                     Button {
@@ -65,7 +91,7 @@ struct BookshelfView: View {
                                         }
 
                                         Button {
-                                            navigationPath.append(.detail(collection))
+                                            navigationPath.append(.detail(collection, openSelectPoems: false))
                                         } label: {
                                             Label(settings.localized("bookshelf.arrange_and_design"), systemImage: "slider.horizontal.3")
                                         }
@@ -93,36 +119,34 @@ struct BookshelfView: View {
                                         }
                                     }
                                 }
+
+                                if ownership == .mine {
+                                    Button {
+                                        showCreateSheet = true
+                                    } label: {
+                                        newBookDashedCard
+                                    }
+                                    .buttonStyle(.plain)
+                                }
                             }
-                            .padding(24)
+                            .padding(.horizontal, 24)
+                            .padding(.vertical, 22)
                         }
                     }
                 }
             }
-            .navigationTitle(settings.localized("bookshelf.title"))
-            .navigationBarTitleDisplayMode(.large)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showCreateSheet = true
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 17, weight: .regular))
-                    }
-                    .accessibilityLabel(settings.localized("bookshelf.new"))
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: BookshelfDestination.self) { destination in
                 switch destination {
                 case .reader(let collection):
                     BookReaderView(collection: collection)
-                case .detail(let collection):
-                    CollectionDetailView(collection: collection)
+                case .detail(let collection, let openSelectPoems):
+                    CollectionDetailView(collection: collection, initialOpenSelectPoems: openSelectPoems)
                 }
             }
             .sheet(isPresented: $showCreateSheet) {
                 CollectionMetadataSheet(collection: nil) { created in
-                    navigationPath.append(.detail(created))
+                    navigationPath.append(.detail(created, openSelectPoems: true))
                 }
             }
             .sheet(item: $collectionToEdit) { collection in
@@ -149,33 +173,8 @@ struct BookshelfView: View {
         }
     }
 
-    private var ownershipPicker: some View {
-        HStack(spacing: 24) {
-            segmentButton(title: settings.localized("bookshelf.segment.mine"), target: .mine)
-            segmentButton(title: settings.localized("bookshelf.segment.gifted"), target: .gifted)
-            Spacer()
-        }
-    }
-
-    private func segmentButton(title: String, target: CollectionOwnership) -> some View {
-        let isSelected = ownership == target
-        return Button {
-            ownership = target
-        } label: {
-            VStack(spacing: 6) {
-                Text(title)
-                    .font(FolioTheme.font(.systemSans, size: 15, weight: isSelected ? .medium : .regular))
-                    .foregroundStyle(isSelected ? FolioTheme.inkPrimary(for: colorScheme) : FolioTheme.inkSecondary(for: colorScheme))
-                Rectangle()
-                    .fill(isSelected ? FolioTheme.accentLiterary(for: colorScheme) : .clear)
-                    .frame(height: 1.5)
-            }
-        }
-        .buttonStyle(.plain)
-    }
-
     private func bookCoverCard(for collection: Collection) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
             BookCoverView(
                 title: collection.title,
                 subtitle: collection.subtitle,
@@ -183,32 +182,41 @@ struct BookshelfView: View {
                 coverStyle: collection.coverStyle,
                 untitledLabel: settings.localized("manuscripts.untitled")
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: 2)
-                    .strokeBorder(FolioTheme.hairline(for: colorScheme), lineWidth: 0.75)
-            )
+            .clipShape(RoundedRectangle(cornerRadius: 4))
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.25 : 0.08), radius: 6, x: 2, y: 4)
 
-            Text(settings.localizedFormat("bookshelf.item_count", collection.items.count))
-                .font(.caption)
-                .foregroundStyle(FolioTheme.inkSecondary(for: colorScheme))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(collection.title.isEmpty ? settings.localized("manuscripts.untitled") : collection.title)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(FolioColors.inkPrimary(colorScheme))
+                    .lineLimit(1)
+
+                Text(settings.localizedFormat("bookshelf.item_count", collection.items.count))
+                    .font(.system(size: 13))
+                    .foregroundStyle(FolioColors.inkSecondary(colorScheme))
+            }
+            .padding(.top, 9)
         }
     }
 
-    private var emptyState: some View {
-        VStack(spacing: 12) {
-            Spacer()
-            Image(systemName: "book.closed")
-                .font(.system(size: 28, weight: .ultraLight))
-                .foregroundStyle(FolioTheme.inkTertiary(for: colorScheme))
-            Text(settings.localized(ownership == .mine ? "bookshelf.empty.mine.title" : "bookshelf.empty.gifted.title"))
-                .font(FolioTheme.font(.songti, size: 18))
-                .foregroundStyle(FolioTheme.inkPrimary(for: colorScheme))
-            Text(settings.localized(ownership == .mine ? "bookshelf.empty.mine.subtitle" : "bookshelf.empty.gifted.subtitle"))
-                .font(.subheadline)
-                .foregroundStyle(FolioTheme.inkSecondary(for: colorScheme))
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 40)
-            Spacer()
+    private var newBookDashedCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            RoundedRectangle(cornerRadius: 5)
+                .strokeBorder(
+                    Color(hex: "#C8BFB1"),
+                    style: StrokeStyle(lineWidth: 1, dash: [5, 4])
+                )
+                .aspectRatio(3.0 / 4.2, contentMode: .fit)
+                .overlay {
+                    VStack(spacing: 9) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 24, weight: .light))
+                        Text(settings.localized("bookshelf.new"))
+                            .font(.system(size: 15))
+                    }
+                    .foregroundStyle(FolioColors.accent(colorScheme))
+                }
+            Spacer(minLength: 0)
         }
     }
 }

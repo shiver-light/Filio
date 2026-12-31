@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import FolioCore
+import DesignSystem
 
 struct ProfileView: View {
     @Environment(AppSettings.self) private var settings
@@ -12,32 +13,65 @@ struct ProfileView: View {
     @State private var penName: String = ""
     @State private var bio: String = ""
     @State private var hasLoaded = false
+    @State private var showAuthorEditor = false
 
     private var profile: AuthorProfile? {
         profiles.first
     }
 
+    private var avatarInitial: String {
+        let trimmed = penName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "F" : String(trimmed.prefix(1))
+    }
+
     var body: some View {
         NavigationStack {
-            Form {
-                Section(settings.localized("profile.section.author")) {
-                    TextField(settings.localized("profile.pen_name"), text: $penName, prompt: Text(settings.localized("profile.pen_name.placeholder")))
-                        .onChange(of: penName) { _, newValue in
-                            guard hasLoaded, let profile else { return }
-                            profile.penName = newValue
-                            profile.updatedAt = Date()
-                            try? modelContext.save()
-                        }
+            ZStack {
+                FolioColors.paper(colorScheme)
+                    .ignoresSafeArea()
 
-                    TextField(settings.localized("profile.bio"), text: $bio, prompt: Text(settings.localized("profile.bio.placeholder")), axis: .vertical)
-                        .lineLimit(2...4)
-                        .onChange(of: bio) { _, newValue in
-                            guard hasLoaded, let profile else { return }
-                            profile.bio = newValue
-                            profile.updatedAt = Date()
-                            try? modelContext.save()
+                VStack(spacing: 0) {
+                    HStack {
+                        Text(settings.localized("profile.title"))
+                            .font(.system(size: 32, weight: .bold))
+                            .tracking(-0.8)
+                            .foregroundStyle(FolioColors.inkPrimary(colorScheme))
+                        Spacer()
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.top, 14)
+                    .padding(.bottom, 8)
+
+                    Form {
+                        Section {
+                            HStack(spacing: 15) {
+                                Circle()
+                                    .fill(FolioColors.surface(colorScheme))
+                                    .frame(width: 54, height: 54)
+                                    .overlay {
+                                        Text(avatarInitial)
+                                            .font(.custom("Georgia", size: 26))
+                                            .foregroundStyle(FolioColors.accent(colorScheme))
+                                    }
+
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(penName.isEmpty ? "Folio" : penName)
+                                        .font(.system(size: 20, weight: .semibold))
+                                        .foregroundStyle(FolioColors.inkPrimary(colorScheme))
+                                    Text(bio.isEmpty ? settings.localized("profile.section.author") : bio)
+                                        .font(.system(size: 13))
+                                        .foregroundStyle(FolioColors.inkSecondary(colorScheme))
+                                        .lineLimit(1)
+                                }
+                                Spacer()
+                                Button(settings.localized("bookshelf.edit")) {
+                                    showAuthorEditor = true
+                                }
+                                .font(.system(size: 15))
+                                .foregroundStyle(FolioColors.accent(colorScheme))
+                            }
+                            .padding(.vertical, 6)
                         }
-                }
 
                 Section(settings.localized("profile.section.writing")) {
                     Picker(settings.localized("profile.default_font"), selection: Binding(
@@ -111,22 +145,61 @@ struct ProfileView: View {
                     } label: {
                         Text(settings.localized("profile.seed_sample"))
                     }
+
+                    if SampleLibrarySeeder.hasSampleCollection(in: modelContext) {
+                        Button(role: .destructive) {
+                            SampleLibrarySeeder.clearSampleCollection(in: modelContext)
+                        } label: {
+                            Text(settings.localized("profile.clear_sample"))
+                        }
+                    }
                 }
 
                 Section {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(settings.localized("profile.about"))
-                            .font(FolioTheme.font(.songti, size: 15))
-                        Text(settings.localized("profile.about.tagline"))
-                            .font(.caption)
-                            .foregroundStyle(FolioTheme.inkSecondary(for: colorScheme))
+                    HStack {
+                        Spacer()
+                        Text("Folio  成册")
+                            .font(.custom("Georgia", size: 13))
+                            .tracking(1.5)
+                            .foregroundStyle(FolioColors.inkSecondary(colorScheme))
+                        Spacer()
                     }
-                    .padding(.vertical, 4)
+                    .listRowBackground(Color.clear)
                 }
             }
             .scrollContentBackground(.hidden)
-            .background(FolioTheme.paperBackground(for: colorScheme))
-            .navigationTitle(settings.localized("profile.title"))
+            }
+            }
+            .toolbar(.hidden, for: .navigationBar)
+            .sheet(isPresented: $showAuthorEditor) {
+                NavigationStack {
+                    Form {
+                        Section(settings.localized("profile.pen_name")) {
+                            TextField("", text: $penName, prompt: Text(settings.localized("profile.pen_name.placeholder")))
+                        }
+                        Section(settings.localized("profile.bio")) {
+                            TextField("", text: $bio, prompt: Text(settings.localized("profile.bio.placeholder")), axis: .vertical)
+                                .lineLimit(2...4)
+                        }
+                    }
+                    .navigationTitle(settings.localized("profile.section.author"))
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button(settings.localized("editor.metadata.done")) {
+                                if let profile {
+                                    profile.penName = penName
+                                    profile.bio = bio
+                                    profile.updatedAt = Date()
+                                    try? modelContext.save()
+                                }
+                                showAuthorEditor = false
+                            }
+                        }
+                    }
+                }
+                .presentationDetents([.medium])
+            }
             .onAppear {
                 let active = profile ?? FolioModelContainer.ensureAuthorProfile(in: modelContext)
                 penName = active.penName

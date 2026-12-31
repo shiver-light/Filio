@@ -14,6 +14,7 @@ struct SelectPoemsSheet: View {
     @Query(sort: \Poem.updatedAt, order: .reverse) private var allPoems: [Poem]
 
     let collection: Collection
+    var isInitialSelection: Bool = false
     @State private var searchQuery: String = ""
     @State private var selectedIDs: Set<UUID> = []
 
@@ -88,7 +89,7 @@ struct SelectPoemsSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(settings.localized("manuscripts.cancel")) {
+                    Button(settings.localized(isInitialSelection ? "select_poems.skip" : "manuscripts.cancel")) {
                         dismiss()
                     }
                 }

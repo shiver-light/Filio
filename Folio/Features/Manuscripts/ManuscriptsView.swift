@@ -1,238 +1,503 @@
 import SwiftUI
 import SwiftData
 import FolioCore
+import DesignSystem
+
+private enum ManuscriptDestination: Hashable {
+    case editor(Poem, isNew: Bool)
+}
 
 struct ManuscriptsView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(\.modelContext) private var modelContext
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     @Query(sort: \Poem.updatedAt, order: .reverse) private var poems: [Poem]
 
     @State private var searchQuery: String = ""
     @State private var selectedFilter: PoemFilter = .all
-    @State private var navigationPath: [Poem] = []
+    @State private var sortOrder: PoemSortOrder = .updatedAt
+    @State private var navigationPath: [ManuscriptDestination] = []
+    @State private var selectedSplitPoem: Poem?
+    @State private var splitIsNewDraft: Bool = false
+
+    @State private var isSelecting: Bool = false
+    @State private var selectedPoemIDs: Set<UUID> = []
     @State private var poemToDelete: Poem?
+    @State private var poemToCollect: Poem?
+    @State private var showBatchDeleteConfirm: Bool = false
+    @State private var showBatchCollectSheet: Bool = false
 
     private var filteredPoems: [Poem] {
-        PoemService.filterPoems(poems, filter: selectedFilter, query: searchQuery)
+        let filtered = PoemService.filterPoems(poems, filter: selectedFilter, query: searchQuery)
+        return PoemService.sortPoems(filtered, by: sortOrder)
+    }
+
+    private var selectedPoems: [Poem] {
+        poems.filter { selectedPoemIDs.contains($0.id) }
     }
 
     var body: some View {
-        NavigationStack(path: $navigationPath) {
-            ZStack {
-                FolioTheme.paperBackground(for: colorScheme)
-                    .ignoresSafeArea()
-
-                VStack(spacing: 0) {
-                    searchBar
-                        .padding(.horizontal, 20)
-                        .padding(.top, 6)
-
-                    filterBar
-                        .padding(.horizontal, 20)
-                        .padding(.top, 12)
-
-                    Rectangle()
-                        .fill(FolioTheme.hairline(for: colorScheme))
-                        .frame(height: 0.5)
-
-                    if filteredPoems.isEmpty {
-                        emptyState
+        Group {
+            if horizontalSizeClass == .regular {
+                NavigationSplitView {
+                    manuscriptListBody
+                        .toolbar(.hidden, for: .navigationBar)
+                } detail: {
+                    if let poem = selectedSplitPoem {
+                        PoemEditorView(poem: poem, isNewDraft: splitIsNewDraft)
+                            .id(poem.id)
                     } else {
-                        List {
-                            ForEach(filteredPoems) { poem in
-                                Button {
-                                    navigationPath.append(poem)
-                                } label: {
-                                    poemRow(poem)
-                                }
-                                .buttonStyle(.plain)
-                                .listRowBackground(FolioTheme.paperBackground(for: colorScheme))
-                                .listRowSeparatorTint(FolioTheme.hairline(for: colorScheme))
-                                .listRowInsets(EdgeInsets(top: 14, leading: 20, bottom: 14, trailing: 20))
-                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                    Button(role: .destructive) {
-                                        poemToDelete = poem
-                                    } label: {
-                                        Label(settings.localized("manuscripts.delete"), systemImage: "trash")
+                        ZStack {
+                            FolioColors.paper(colorScheme)
+                                .ignoresSafeArea()
+                            FolioEmptyStateView(
+                                systemImage: "pencil.line",
+                                title: settings.localized("manuscripts.empty.title"),
+                                subtitle: settings.localized("manuscripts.empty.subtitle"),
+                                actionTitle: settings.localized("manuscripts.new"),
+                                action: createAndOpenPoem
+                            )
+                        }
+                    }
+                }
+            } else {
+                NavigationStack(path: $navigationPath) {
+                    manuscriptListBody
+                        .toolbar(.hidden, for: .navigationBar)
+                        .navigationDestination(for: ManuscriptDestination.self) { dest in
+                            switch dest {
+                            case .editor(let poem, let isNew):
+                                PoemEditorView(poem: poem, isNewDraft: isNew)
+                            }
+                        }
+                }
+            }
+        }
+        .sheet(item: $poemToCollect) { poem in
+            CollectPoemSheet(poem: poem)
+        }
+        .sheet(isPresented: $showBatchCollectSheet) {
+            BatchCollectPoemsSheet(poems: selectedPoems) {
+                isSelecting = false
+                selectedPoemIDs.removeAll()
+            }
+        }
+        .alert(
+            settings.localized("manuscripts.delete.confirm.title"),
+            isPresented: Binding(
+                get: { poemToDelete != nil },
+                set: { if !$0 { poemToDelete = nil } }
+            ),
+            presenting: poemToDelete
+        ) { poem in
+            Button(settings.localized("manuscripts.delete"), role: .destructive) {
+                if selectedSplitPoem?.id == poem.id {
+                    selectedSplitPoem = nil
+                }
+                PoemService.deletePoem(poem, in: modelContext)
+                poemToDelete = nil
+            }
+            Button(settings.localized("manuscripts.cancel"), role: .cancel) {
+                poemToDelete = nil
+            }
+        } message: { poem in
+            if poem.collections.isEmpty {
+                Text(settings.localized("manuscripts.delete.confirm.message"))
+            } else {
+                let names = poem.collections.map {
+                    $0.title.isEmpty ? settings.localized("manuscripts.untitled") : $0.title
+                }.joined(separator: "、")
+                Text(settings.localizedFormat("manuscripts.delete.confirm.referenced", names))
+            }
+        }
+        .alert(
+            settings.localizedFormat("manuscripts.batch_delete.title", selectedPoemIDs.count),
+            isPresented: $showBatchDeleteConfirm
+        ) {
+            Button(settings.localized("manuscripts.delete"), role: .destructive) {
+                if let current = selectedSplitPoem, selectedPoemIDs.contains(current.id) {
+                    selectedSplitPoem = nil
+                }
+                PoemService.deletePoems(selectedPoems, in: modelContext)
+                selectedPoemIDs.removeAll()
+                isSelecting = false
+            }
+            Button(settings.localized("manuscripts.cancel"), role: .cancel) {}
+        } message: {
+            Text(settings.localized("manuscripts.batch_delete.message"))
+        }
+    }
+
+    private var manuscriptListBody: some View {
+        ZStack {
+            FolioColors.paper(colorScheme)
+                .ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                headerBar
+                    .padding(.horizontal, 24)
+                    .padding(.top, 14)
+                    .padding(.bottom, 12)
+
+                searchBar
+                    .padding(.horizontal, 24)
+                    .padding(.top, 4)
+
+                HStack(alignment: .center) {
+                    FolioSegmentedBar(
+                        items: PoemFilter.allCases,
+                        selection: $selectedFilter
+                    ) { filter in
+                        if filter == .all {
+                            return "\(settings.localized("manuscripts.filter.all")) \(poems.count)"
+                        }
+                        return settings.localized("manuscripts.filter.\(filter.rawValue)")
+                    }
+
+                    Menu {
+                        ForEach(PoemSortOrder.allCases) { order in
+                            Button {
+                                sortOrder = order
+                            } label: {
+                                HStack {
+                                    Text(settings.localized("manuscripts.sort.\(order.rawValue)"))
+                                    if sortOrder == order {
+                                        Image(systemName: "checkmark")
                                     }
                                 }
                             }
                         }
-                        .listStyle(.plain)
-                        .scrollContentBackground(.hidden)
-                    }
-                }
-            }
-            .navigationTitle(settings.localized("manuscripts.title"))
-            .navigationBarTitleDisplayMode(.large)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        createAndOpenPoem()
                     } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 17, weight: .regular))
+                        Image(systemName: "arrow.up.arrow.down")
+                            .font(.system(size: 14))
+                            .foregroundStyle(FolioColors.inkSecondary(colorScheme))
+                            .frame(width: 44, height: 44)
                     }
-                    .accessibilityLabel(settings.localized("manuscripts.new"))
+                    .accessibilityLabel(settings.localized("manuscripts.sort"))
                 }
-            }
-            .navigationDestination(for: Poem.self) { poem in
-                PoemEditorView(poem: poem)
-            }
-            .alert(
-                settings.localized("manuscripts.delete.confirm.title"),
-                isPresented: Binding(
-                    get: { poemToDelete != nil },
-                    set: { if !$0 { poemToDelete = nil } }
-                ),
-                presenting: poemToDelete
-            ) { poem in
-                Button(settings.localized("manuscripts.delete"), role: .destructive) {
-                    PoemService.deletePoem(poem, in: modelContext)
-                    poemToDelete = nil
-                }
-                Button(settings.localized("manuscripts.cancel"), role: .cancel) {
-                    poemToDelete = nil
-                }
-            } message: { poem in
-                if poem.collections.isEmpty {
-                    Text(settings.localized("manuscripts.delete.confirm.message"))
+                .padding(.horizontal, 24)
+                .padding(.top, 10)
+
+                FolioHairline()
+
+                if filteredPoems.isEmpty {
+                    FolioEmptyStateView(
+                        systemImage: "pencil.line",
+                        title: settings.localized(poems.isEmpty ? "manuscripts.empty.title" : "manuscripts.empty.filtered.title"),
+                        subtitle: settings.localized(poems.isEmpty ? "manuscripts.empty.subtitle" : "manuscripts.empty.filtered.subtitle"),
+                        actionTitle: poems.isEmpty ? settings.localized("manuscripts.new") : nil,
+                        action: poems.isEmpty ? createAndOpenPoem : nil
+                    )
                 } else {
-                    let names = poem.collections.map {
-                        $0.title.isEmpty ? settings.localized("manuscripts.untitled") : $0.title
-                    }.joined(separator: "、")
-                    Text(settings.localizedFormat("manuscripts.delete.confirm.referenced", names))
+                    List {
+                        ForEach(filteredPoems) { poem in
+                            Button {
+                                if isSelecting {
+                                    toggleSelection(poem.id)
+                                } else if horizontalSizeClass == .regular {
+                                    splitIsNewDraft = false
+                                    selectedSplitPoem = poem
+                                } else {
+                                    navigationPath.append(.editor(poem, isNew: false))
+                                }
+                            } label: {
+                                HStack(spacing: 12) {
+                                    if isSelecting {
+                                        Image(systemName: selectedPoemIDs.contains(poem.id) ? "checkmark.circle.fill" : "circle")
+                                            .foregroundStyle(
+                                                selectedPoemIDs.contains(poem.id)
+                                                ? FolioColors.accent(colorScheme)
+                                                : FolioColors.inkTertiary(colorScheme)
+                                            )
+                                            .font(.system(size: 20))
+                                    }
+                                    poemRow(poem)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .listRowBackground(
+                                (horizontalSizeClass == .regular && selectedSplitPoem?.id == poem.id)
+                                ? FolioColors.surface(colorScheme)
+                                : FolioColors.paper(colorScheme)
+                            )
+                            .listRowSeparatorTint(FolioColors.hairline(colorScheme))
+                            .listRowInsets(EdgeInsets(top: 17, leading: 24, bottom: 17, trailing: 24))
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                Button(role: .destructive) {
+                                    poemToDelete = poem
+                                } label: {
+                                    Label(settings.localized("manuscripts.delete"), systemImage: "trash")
+                                }
+                                Button {
+                                    poemToCollect = poem
+                                } label: {
+                                    Label(settings.localized("editor.menu.collect"), systemImage: "books.vertical")
+                                }
+                                .tint(FolioColors.accent(colorScheme))
+                            }
+                            .contextMenu {
+                                Button {
+                                    if horizontalSizeClass == .regular {
+                                        splitIsNewDraft = false
+                                        selectedSplitPoem = poem
+                                    } else {
+                                        navigationPath.append(.editor(poem, isNew: false))
+                                    }
+                                } label: {
+                                    Label(settings.localized("bookshelf.edit"), systemImage: "pencil")
+                                }
+                                Button {
+                                    poemToCollect = poem
+                                } label: {
+                                    Label(settings.localized("editor.menu.collect"), systemImage: "books.vertical")
+                                }
+                                Button(role: .destructive) {
+                                    poemToDelete = poem
+                                } label: {
+                                    Label(settings.localized("manuscripts.delete"), systemImage: "trash")
+                                }
+                            }
+                        }
+                    }
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
+                }
+
+                if isSelecting {
+                    batchActionBar
                 }
             }
         }
     }
 
+    private var headerBar: some View {
+        HStack(alignment: .center, spacing: 12) {
+            Text(settings.localized("manuscripts.title"))
+                .font(.system(size: 32, weight: .bold))
+                .tracking(-0.8)
+                .foregroundStyle(FolioColors.inkPrimary(colorScheme))
+
+            Spacer()
+
+            if !poems.isEmpty {
+                Button {
+                    isSelecting.toggle()
+                    if !isSelecting {
+                        selectedPoemIDs.removeAll()
+                    }
+                } label: {
+                    Text(settings.localized(isSelecting ? "editor.metadata.done" : "manuscripts.select"))
+                        .font(.system(size: 15))
+                        .foregroundStyle(FolioColors.accent(colorScheme))
+                }
+                .buttonStyle(.plain)
+            }
+
+            if !isSelecting {
+                Button {
+                    createAndOpenPoem()
+                } label: {
+                    Label(settings.localized("manuscripts.new"), systemImage: "plus")
+                }
+                .buttonStyle(FolioPrimaryButtonStyle())
+            }
+        }
+    }
+
+    private var batchActionBar: some View {
+        VStack(spacing: 0) {
+            FolioHairline()
+            HStack(spacing: 16) {
+                Button {
+                    showBatchCollectSheet = true
+                } label: {
+                    Label(
+                        settings.localizedFormat("manuscripts.batch_collect", selectedPoemIDs.count),
+                        systemImage: "books.vertical"
+                    )
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(FolioColors.accent(colorScheme))
+                }
+                .disabled(selectedPoemIDs.isEmpty)
+
+                Spacer()
+
+                Button(role: .destructive) {
+                    showBatchDeleteConfirm = true
+                } label: {
+                    Label(
+                        settings.localizedFormat("manuscripts.batch_delete", selectedPoemIDs.count),
+                        systemImage: "trash"
+                    )
+                    .font(.subheadline)
+                }
+                .disabled(selectedPoemIDs.isEmpty)
+            }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 12)
+            .background(FolioColors.paper(colorScheme))
+        }
+    }
+
     private var searchBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 14))
-                .foregroundStyle(FolioTheme.inkTertiary(for: colorScheme))
+                .font(.system(size: 15))
+                .foregroundStyle(FolioColors.inkSecondary(colorScheme))
             TextField(
                 "",
                 text: $searchQuery,
                 prompt: Text(settings.localized("manuscripts.search.placeholder"))
-                    .foregroundStyle(FolioTheme.inkTertiary(for: colorScheme))
+                    .foregroundStyle(FolioColors.inkTertiary(colorScheme))
             )
-            .font(.subheadline)
-            .foregroundStyle(FolioTheme.inkPrimary(for: colorScheme))
+            .font(.system(size: 15))
+            .foregroundStyle(FolioColors.inkPrimary(colorScheme))
             if !searchQuery.isEmpty {
                 Button {
                     searchQuery = ""
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 14))
-                        .foregroundStyle(FolioTheme.inkTertiary(for: colorScheme))
+                        .foregroundStyle(FolioColors.inkTertiary(colorScheme))
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
+        .padding(.horizontal, 13)
+        .frame(minHeight: 44)
         .background(
-            RoundedRectangle(cornerRadius: 6)
-                .fill(FolioTheme.surfaceSecondary(for: colorScheme))
+            RoundedRectangle(cornerRadius: 11)
+                .fill(FolioColors.searchBackground(colorScheme))
         )
     }
 
-    private var filterBar: some View {
-        HStack(spacing: 24) {
-            ForEach(PoemFilter.allCases) { filter in
-                let isSelected = selectedFilter == filter
-                Button {
-                    selectedFilter = filter
-                } label: {
-                    VStack(spacing: 6) {
-                        Text(settings.localized("manuscripts.filter.\(filter.rawValue)"))
-                            .font(FolioTheme.font(.systemSans, size: 14, weight: isSelected ? .medium : .regular))
-                            .foregroundStyle(isSelected ? FolioTheme.inkPrimary(for: colorScheme) : FolioTheme.inkSecondary(for: colorScheme))
-                        Rectangle()
-                            .fill(isSelected ? FolioTheme.accentLiterary(for: colorScheme) : .clear)
-                            .frame(height: 1.5)
-                    }
-                }
-                .buttonStyle(.plain)
-            }
-            Spacer()
-        }
-    }
-
     private func poemRow(_ poem: Poem) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                if poem.isUntitled {
-                    Text(settings.localized("manuscripts.untitled"))
-                        .font(FolioTheme.font(settings.defaultFontStyle, size: 18))
-                        .italic()
-                        .foregroundStyle(FolioTheme.inkSecondary(for: colorScheme))
-                } else {
-                    Text(poem.title)
-                        .font(FolioTheme.font(settings.defaultFontStyle, size: 18, weight: .medium))
-                        .foregroundStyle(FolioTheme.inkPrimary(for: colorScheme))
-                }
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(poem.isUntitled ? settings.localized("manuscripts.untitled") : poem.title)
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(FolioColors.inkPrimary(colorScheme))
+                    .lineLimit(1)
                 Spacer()
                 Text(poem.createdAt.formatted(date: .abbreviated, time: .omitted))
-                    .font(.caption)
-                    .foregroundStyle(FolioTheme.inkTertiary(for: colorScheme))
+                    .font(.system(size: 13))
+                    .foregroundStyle(FolioColors.inkSecondary(colorScheme))
             }
 
-            let excerpt = poem.excerpt(maxLines: 2)
-            if !excerpt.isEmpty {
-                Text(excerpt)
-                    .font(FolioTheme.font(settings.defaultFontStyle, size: 14))
-                    .foregroundStyle(FolioTheme.inkSecondary(for: colorScheme))
-                    .lineSpacing(4)
-                    .lineLimit(2)
-            }
+            let excerpt = poem.excerpt(maxLines: 1)
+            Text(excerpt.isEmpty ? settings.localized("manuscripts.empty_body_snippet") : excerpt)
+                .font(.system(size: 15))
+                .foregroundStyle(FolioColors.inkSecondary(colorScheme))
+                .lineLimit(1)
 
-            if !poem.collections.isEmpty {
-                HStack(spacing: 6) {
-                    ForEach(poem.collections.prefix(3)) { collection in
-                        Text(collection.title.isEmpty ? settings.localized("manuscripts.untitled") : collection.title)
-                            .font(.caption2)
-                            .foregroundStyle(FolioTheme.accentLiterary(for: colorScheme))
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 3)
-                                    .strokeBorder(FolioTheme.accentLiterary(for: colorScheme).opacity(0.45), lineWidth: 0.6)
-                            )
-                    }
+            HStack(spacing: 7) {
+                Circle()
+                    .fill(FolioColors.statusDot(colorScheme))
+                    .frame(width: 5, height: 5)
+                if poem.collections.isEmpty {
+                    Text(settings.localized("manuscripts.filter.uncollected"))
+                        .font(.system(size: 13))
+                        .foregroundStyle(FolioColors.inkSecondary(colorScheme))
+                } else {
+                    Text(poem.collections.map {
+                        "《\($0.title.isEmpty ? settings.localized("manuscripts.untitled") : $0.title)》"
+                    }.joined(separator: "、"))
+                        .font(.system(size: 13))
+                        .foregroundStyle(FolioColors.inkSecondary(colorScheme))
+                        .lineLimit(1)
                 }
-                .padding(.top, 2)
             }
+            .padding(.top, 2)
         }
         .contentShape(Rectangle())
     }
 
-    private var emptyState: some View {
-        VStack(spacing: 12) {
-            Spacer()
-            Image(systemName: "pencil.line")
-                .font(.system(size: 28, weight: .ultraLight))
-                .foregroundStyle(FolioTheme.inkTertiary(for: colorScheme))
-            Text(settings.localized(poems.isEmpty ? "manuscripts.empty.title" : "manuscripts.empty.filtered.title"))
-                .font(FolioTheme.font(.songti, size: 18))
-                .foregroundStyle(FolioTheme.inkPrimary(for: colorScheme))
-            Text(settings.localized(poems.isEmpty ? "manuscripts.empty.subtitle" : "manuscripts.empty.filtered.subtitle"))
-                .font(.subheadline)
-                .foregroundStyle(FolioTheme.inkSecondary(for: colorScheme))
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 40)
-            Spacer()
+    private func toggleSelection(_ id: UUID) {
+        if selectedPoemIDs.contains(id) {
+            selectedPoemIDs.remove(id)
+        } else {
+            selectedPoemIDs.insert(id)
         }
     }
 
     private func createAndOpenPoem() {
+        // Keep brand-new blank poem out of SwiftData until user enters content.
         let poem = Poem()
-        modelContext.insert(poem)
-        try? modelContext.save()
-        navigationPath.append(poem)
+        if horizontalSizeClass == .regular {
+            splitIsNewDraft = true
+            selectedSplitPoem = poem
+        } else {
+            navigationPath.append(.editor(poem, isNew: true))
+        }
+    }
+}
+
+private struct BatchCollectPoemsSheet: View {
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+
+    @Query(sort: \Collection.updatedAt, order: .reverse) private var collections: [Collection]
+    @Query private var profiles: [AuthorProfile]
+
+    let poems: [Poem]
+    var onComplete: () -> Void
+    @State private var newCollectionTitle: String = ""
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    HStack(spacing: 10) {
+                        TextField(settings.localized("editor.collect.new_title"), text: $newCollectionTitle)
+                        Button(settings.localized("editor.collect.create_and_add")) {
+                            let trimmed = newCollectionTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+                            guard !trimmed.isEmpty else { return }
+                            let col = CollectionService.createCollection(
+                                title: trimmed,
+                                authorName: profiles.first?.penName ?? "",
+                                in: modelContext
+                            )
+                            CollectionService.addPoems(poems, to: col, in: modelContext)
+                            dismiss()
+                            onComplete()
+                        }
+                        .disabled(newCollectionTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                }
+
+                Section {
+                    ForEach(collections) { collection in
+                        Button {
+                            CollectionService.addPoems(poems, to: collection, in: modelContext)
+                            dismiss()
+                            onComplete()
+                        } label: {
+                            HStack {
+                                Text(collection.title.isEmpty ? settings.localized("manuscripts.untitled") : collection.title)
+                                    .foregroundStyle(FolioColors.inkPrimary(colorScheme))
+                                Spacer()
+                                Text(settings.localizedFormat("bookshelf.item_count", collection.items.count))
+                                    .font(.caption)
+                                    .foregroundStyle(FolioColors.inkSecondary(colorScheme))
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .navigationTitle(settings.localized("editor.collect.title"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(settings.localized("manuscripts.cancel")) {
+                        dismiss()
+                    }
+                }
+            }
+        }
     }
 }

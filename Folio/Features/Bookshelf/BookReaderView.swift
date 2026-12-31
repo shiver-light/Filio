@@ -5,6 +5,7 @@ import FolioCore
 struct BookReaderView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
 
     private let collection: Collection?
@@ -95,9 +96,14 @@ struct BookReaderView: View {
 
     var body: some View {
         GeometryReader { geo in
+            let isTwoPageSpread = geo.size.width >= 760
+            let singlePageSize = isTwoPageSpread
+                ? CGSize(width: geo.size.width / 2, height: geo.size.height)
+                : geo.size
+
             let paginated = PaginationEngine.paginate(
                 input: makeBookInput(),
-                pageSize: geo.size,
+                pageSize: singlePageSize,
                 readerPreferences: readerPreferences,
                 labels: PaginationLabels(
                     untitled: settings.localized("manuscripts.untitled"),
@@ -109,35 +115,93 @@ struct BookReaderView: View {
                 )
             )
             let totalPages = max(1, paginated.pages.count)
+            let spreadCount = isTwoPageSpread ? max(1, Int(ceil(Double(totalPages) / 2.0))) : totalPages
 
             ZStack {
                 (darkReadingMode ? Color(hex: "#161614") : Color(hex: bookTypesettingStyle.paperColorHex))
                     .ignoresSafeArea()
 
-                TabView(selection: $currentPageIndex) {
-                    ForEach(paginated.pages) { page in
-                        BookPageView(
-                            page: page,
-                            bookTitle: bookTitle,
-                            bookSubtitle: bookSubtitle,
-                            bookAuthor: bookAuthor,
-                            coverStyle: bookCoverStyle,
-                            baseTypesetting: bookTypesettingStyle,
-                            readerPreferences: readerPreferences,
-                            untitledLabel: settings.localized("manuscripts.untitled"),
-                            tocTitleLabel: settings.localized("toc.title"),
-                            chapterFormat: settings.localized("toc.chapter_prefix"),
-                            onSelectTOCEntry: { entry in
-                                withAnimation(.easeInOut(duration: 0.25)) {
-                                    currentPageIndex = entry.pageIndex
+                TabView(selection: Binding(
+                    get: { isTwoPageSpread ? currentPageIndex / 2 : currentPageIndex },
+                    set: { newTab in
+                        currentPageIndex = isTwoPageSpread ? min(totalPages - 1, newTab * 2) : newTab
+                    }
+                )) {
+                    if isTwoPageSpread {
+                        ForEach(0..<spreadCount, id: \.self) { spreadIdx in
+                            let leftIdx = spreadIdx * 2
+                            let rightIdx = leftIdx + 1
+                            HStack(spacing: 0) {
+                                BookPageView(
+                                    page: paginated.pages[leftIdx],
+                                    bookTitle: bookTitle,
+                                    bookSubtitle: bookSubtitle,
+                                    bookAuthor: bookAuthor,
+                                    coverStyle: bookCoverStyle,
+                                    baseTypesetting: bookTypesettingStyle,
+                                    readerPreferences: readerPreferences,
+                                    untitledLabel: settings.localized("manuscripts.untitled"),
+                                    tocTitleLabel: settings.localized("toc.title"),
+                                    chapterFormat: settings.localized("toc.chapter_prefix"),
+                                    onSelectTOCEntry: { entry in
+                                        jumpToPage(entry.pageIndex)
+                                    }
+                                )
+                                .frame(width: singlePageSize.width)
+
+                                Rectangle()
+                                    .fill(Color.black.opacity(darkReadingMode ? 0.35 : 0.08))
+                                    .frame(width: 1)
+
+                                if rightIdx < totalPages {
+                                    BookPageView(
+                                        page: paginated.pages[rightIdx],
+                                        bookTitle: bookTitle,
+                                        bookSubtitle: bookSubtitle,
+                                        bookAuthor: bookAuthor,
+                                        coverStyle: bookCoverStyle,
+                                        baseTypesetting: bookTypesettingStyle,
+                                        readerPreferences: readerPreferences,
+                                        untitledLabel: settings.localized("manuscripts.untitled"),
+                                        tocTitleLabel: settings.localized("toc.title"),
+                                        chapterFormat: settings.localized("toc.chapter_prefix"),
+                                        onSelectTOCEntry: { entry in
+                                            jumpToPage(entry.pageIndex)
+                                        }
+                                    )
+                                    .frame(width: singlePageSize.width)
+                                } else {
+                                    (darkReadingMode ? Color(hex: "#161614") : Color(hex: bookTypesettingStyle.paperColorHex))
+                                        .frame(width: singlePageSize.width)
                                 }
                             }
-                        )
-                        .tag(page.id)
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            withAnimation(.easeInOut(duration: 0.2)) {
-                                showToolbar.toggle()
+                            .tag(spreadIdx)
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                toggleToolbar()
+                            }
+                        }
+                    } else {
+                        ForEach(paginated.pages) { page in
+                            BookPageView(
+                                page: page,
+                                bookTitle: bookTitle,
+                                bookSubtitle: bookSubtitle,
+                                bookAuthor: bookAuthor,
+                                coverStyle: bookCoverStyle,
+                                baseTypesetting: bookTypesettingStyle,
+                                readerPreferences: readerPreferences,
+                                untitledLabel: settings.localized("manuscripts.untitled"),
+                                tocTitleLabel: settings.localized("toc.title"),
+                                chapterFormat: settings.localized("toc.chapter_prefix"),
+                                onSelectTOCEntry: { entry in
+                                    jumpToPage(entry.pageIndex)
+                                }
+                            )
+                            .tag(page.id)
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                toggleToolbar()
                             }
                         }
                     }
@@ -186,6 +250,26 @@ struct BookReaderView: View {
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .statusBarHidden(!showToolbar)
+    }
+
+    private func toggleToolbar() {
+        if reduceMotion {
+            showToolbar.toggle()
+        } else {
+            withAnimation(.easeInOut(duration: 0.2)) {
+                showToolbar.toggle()
+            }
+        }
+    }
+
+    private func jumpToPage(_ index: Int) {
+        if reduceMotion {
+            currentPageIndex = index
+        } else {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                currentPageIndex = index
+            }
+        }
     }
 
     private func readerOverlay(paginated: PaginatedBook) -> some View {

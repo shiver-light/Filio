@@ -569,6 +569,41 @@ final class FolioCoreTests: XCTestCase {
         XCTAssertEqual(tieA, tieB)
     }
 
+    func testFolioDateFormatterAdaptiveNaturalDayRules() throws {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+        let zhLocale = Locale(identifier: "zh-Hans")
+        let enLocale = Locale(identifier: "en_US")
+
+        let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 0, minute: 5))!
+        // Today (same calendar day)
+        let todayDate = cal.date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 0, minute: 1))!
+        let todayStr = FolioDateFormatter.adaptiveString(for: todayDate, relativeTo: now, calendar: cal, locale: zhLocale, yesterdayLabel: "昨天")
+        XCTAssertFalse(todayStr.contains("12月"))
+        XCTAssertTrue(todayStr.contains(":"))
+
+        // Yesterday (23:55 on Dec 30 is only 10 minutes before now, but MUST be "昨天" by calendar day)
+        let yesterdayDate = cal.date(from: DateComponents(year: 2026, month: 12, day: 30, hour: 23, minute: 55))!
+        XCTAssertEqual(
+            FolioDateFormatter.adaptiveString(for: yesterdayDate, relativeTo: now, calendar: cal, locale: zhLocale, yesterdayLabel: "昨天"),
+            "昨天"
+        )
+        XCTAssertEqual(
+            FolioDateFormatter.adaptiveString(for: yesterdayDate, relativeTo: now, calendar: cal, locale: enLocale, yesterdayLabel: "Yesterday"),
+            "Yesterday"
+        )
+
+        // Same year (Dec 28, 2026) -> month + day, no year
+        let sameYearDate = cal.date(from: DateComponents(year: 2026, month: 12, day: 28, hour: 14, minute: 35))!
+        let sameYearZh = FolioDateFormatter.adaptiveString(for: sameYearDate, relativeTo: now, calendar: cal, locale: zhLocale, yesterdayLabel: "昨天")
+        XCTAssertTrue(sameYearZh.contains("12") && sameYearZh.contains("28") && !sameYearZh.contains("2026"))
+
+        // Different year (Dec 28, 2025) -> full year + month + day
+        let prevYearDate = cal.date(from: DateComponents(year: 2025, month: 12, day: 28, hour: 14, minute: 35))!
+        let prevYearZh = FolioDateFormatter.adaptiveString(for: prevYearDate, relativeTo: now, calendar: cal, locale: zhLocale, yesterdayLabel: "昨天")
+        XCTAssertTrue(prevYearZh.contains("2025") && prevYearZh.contains("12") && prevYearZh.contains("28"))
+    }
+
     func testRevisionLineDiffAndSchemaVersion() throws {
         XCTAssertEqual(FolioSchemaV1.versionIdentifier, Schema.Version(1, 0, 0))
 

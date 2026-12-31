@@ -18,7 +18,9 @@ struct SelectPoemsSheet: View {
     @State private var searchQuery: String = ""
     @State private var selectedIDs: [UUID] = []
     @AppStorage("manuscripts.sortOrder") private var sortOrderRaw: String = PoemSortOrder.updatedAt.rawValue
-    @AppStorage("manuscripts.sortDirection") private var sortDirectionRaw: String = PoemSortDirection.descending.rawValue
+    @AppStorage("manuscripts.sortDirection.updatedAt") private var updatedAtDirectionRaw: String = PoemSortDirection.descending.rawValue
+    @AppStorage("manuscripts.sortDirection.createdAt") private var createdAtDirectionRaw: String = PoemSortDirection.descending.rawValue
+    @AppStorage("manuscripts.sortDirection.title") private var titleDirectionRaw: String = PoemSortDirection.ascending.rawValue
 
     private var includedIDs: Set<UUID> {
         Set(collection.items.compactMap { $0.kind == .poem ? $0.poem?.id : nil })
@@ -27,7 +29,13 @@ struct SelectPoemsSheet: View {
     private var filteredPoems: [Poem] {
         let filtered = PoemService.filterPoems(allPoems, filter: .all, query: searchQuery)
         let order = PoemSortOrder(rawValue: sortOrderRaw) ?? .updatedAt
-        let dir = PoemSortDirection(rawValue: sortDirectionRaw) ?? order.defaultDirection
+        let dirRaw: String
+        switch order {
+        case .updatedAt: dirRaw = updatedAtDirectionRaw
+        case .createdAt: dirRaw = createdAtDirectionRaw
+        case .title: dirRaw = titleDirectionRaw
+        }
+        let dir = PoemSortDirection(rawValue: dirRaw) ?? order.defaultDirection
         return PoemService.sortPoems(filtered, by: order, direction: dir)
     }
 

@@ -12,13 +12,17 @@ struct ManuscriptsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.scenePhase) private var scenePhase
 
     @Query(sort: \Poem.updatedAt, order: .reverse) private var poems: [Poem]
 
     @State private var searchQuery: String = ""
     @State private var selectedFilter: PoemFilter = .all
     @AppStorage("manuscripts.sortOrder") private var sortOrderRaw: String = PoemSortOrder.updatedAt.rawValue
-    @AppStorage("manuscripts.sortDirection") private var sortDirectionRaw: String = PoemSortDirection.descending.rawValue
+    @AppStorage("manuscripts.sortDirection.updatedAt") private var updatedAtDirectionRaw: String = PoemSortDirection.descending.rawValue
+    @AppStorage("manuscripts.sortDirection.createdAt") private var createdAtDirectionRaw: String = PoemSortDirection.descending.rawValue
+    @AppStorage("manuscripts.sortDirection.title") private var titleDirectionRaw: String = PoemSortDirection.ascending.rawValue
     @State private var navigationPath: [ManuscriptDestination] = []
     @State private var selectedSplitPoem: Poem?
     @State private var splitIsNewDraft: Bool = false
@@ -29,6 +33,7 @@ struct ManuscriptsView: View {
     @State private var poemToCollect: Poem?
     @State private var showBatchDeleteConfirm: Bool = false
     @State private var showBatchCollectSheet: Bool = false
+    @State private var dateRefreshAnchor: Date = Date()
     @FocusState private var isSearchFocused: Bool
 
     private var sortOrder: PoemSortOrder {
@@ -36,7 +41,13 @@ struct ManuscriptsView: View {
     }
 
     private var sortDirection: PoemSortDirection {
-        PoemSortDirection(rawValue: sortDirectionRaw) ?? sortOrder.defaultDirection
+        let raw: String
+        switch sortOrder {
+        case .updatedAt: raw = updatedAtDirectionRaw
+        case .createdAt: raw = createdAtDirectionRaw
+        case .title: raw = titleDirectionRaw
+        }
+        return PoemSortDirection(rawValue: raw) ?? sortOrder.defaultDirection
     }
 
     private var filteredPoems: [Poem] {
@@ -196,52 +207,11 @@ struct ManuscriptsView: View {
                         return settings.localized("manuscripts.filter.\(filter.rawValue)")
                     }
 
-                    Menu {
-                        Section(settings.localized("manuscripts.sort.section.by")) {
-                            ForEach(PoemSortOrder.allCases) { order in
-                                Button {
-                                    if sortOrder != order {
-                                        sortOrderRaw = order.rawValue
-                                        sortDirectionRaw = order.defaultDirection.rawValue
-                                    }
-                                } label: {
-                                    HStack {
-                                        Text(settings.localized("manuscripts.sort.\(order.rawValue)"))
-                                        if sortOrder == order {
-                                            Image(systemName: "checkmark")
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        Section(settings.localized("manuscripts.sort.section.direction")) {
-                            let directions: [PoemSortDirection] = sortOrder == .title
-                                ? [.ascending, .descending]
-                                : [.descending, .ascending]
-                            ForEach(directions) { direction in
-                                Button {
-                                    sortDirectionRaw = direction.rawValue
-                                } label: {
-                                    HStack {
-                                        Text(sortDirectionLabel(for: direction))
-                                        if sortDirection == direction {
-                                            Image(systemName: "checkmark")
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    } label: {
-                        Image(systemName: "arrow.up.arrow.down")
-                            .font(.system(size: 14))
-                            .foregroundStyle(FolioColors.inkSecondary(colorScheme))
-                            .frame(width: 44, height: 44)
-                    }
-                    .accessibilityLabel(settings.localized("manuscripts.sort"))
+                    unifiedSortControl
                 }
                 .padding(.horizontal, 24)
                 .padding(.top, 10)
+                .padding(.bottom, 6)
 
                 FolioHairline()
 
@@ -327,6 +297,7 @@ struct ManuscriptsView: View {
                     .scrollDismissesKeyboard(.interactively)
                     .tint(FolioColors.accent(colorScheme))
                     .environment(\.editMode, .constant(isSelecting ? .active : .inactive))
+                    .animation(.easeInOut(duration: 0.2), value: "\(sortOrderRaw)-\(sortDirection.rawValue)")
                 }
 
                 if isSelecting {
@@ -340,6 +311,20 @@ struct ManuscriptsView: View {
         }
         .onChange(of: selectedFilter) { _, _ in
             pruneInvisibleSelections()
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active {
+                dateRefreshAnchor = Date()
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            dateRefreshAnchor = Date()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+            dateRefreshAnchor = Date()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
+            dateRefreshAnchor = Date()
         }
     }
 
@@ -511,7 +496,14 @@ struct ManuscriptsView: View {
                     .foregroundStyle(FolioColors.inkPrimary(colorScheme))
                     .lineLimit(1)
                 Spacer()
-                Text(poem.createdAt.formatted(date: .abbreviated, time: .omitted))
+                Text(
+                    FolioDateFormatter.adaptiveString(
+                        for: poem.writtenAt,
+                        relativeTo: dateRefreshAnchor,
+                        locale: settings.localeOverride,
+                        yesterdayLabel: settings.localized("date.yesterday")
+                    )
+                )
                     .font(.system(size: 13))
                     .foregroundStyle(FolioColors.inkSecondary(colorScheme))
             }
@@ -551,6 +543,88 @@ struct ManuscriptsView: View {
             .padding(.top, 2)
         }
         .contentShape(Rectangle())
+    }
+
+    private var unifiedSortControl: some View {
+        HStack(spacing: 0) {
+            Menu {
+                Section(settings.localized("manuscripts.sort.section.by")) {
+                    ForEach(PoemSortOrder.allCases) { order in
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                sortOrderRaw = order.rawValue
+                            }
+                        } label: {
+                            HStack {
+                                Text(settings.localized("manuscripts.sort.\(order.rawValue)"))
+                                if sortOrder == order {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
+                }
+            } label: {
+                Group {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        Image(systemName: "line.3.horizontal.decrease")
+                            .font(.system(size: 13, weight: .medium))
+                    } else {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 4) {
+                                Text(settings.localized("manuscripts.sort.\(sortOrder.rawValue)"))
+                                    .font(.system(size: 13, weight: .medium))
+                                    .lineLimit(1)
+                                Image(systemName: "chevron.down")
+                                    .font(.system(size: 10, weight: .semibold))
+                            }
+                            Image(systemName: "line.3.horizontal.decrease")
+                                .font(.system(size: 13, weight: .medium))
+                        }
+                    }
+                }
+                .foregroundStyle(FolioColors.inkPrimary(colorScheme))
+                .padding(.horizontal, 11)
+                .frame(minHeight: 36)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel("\(settings.localized("manuscripts.sort")): \(settings.localized("manuscripts.sort.\(sortOrder.rawValue)"))")
+
+            Rectangle()
+                .fill(FolioColors.hairline(colorScheme))
+                .frame(width: 1, height: 18)
+
+            Button {
+                toggleSortDirection()
+            } label: {
+                Image(systemName: sortDirection == .descending ? "arrow.down" : "arrow.up")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(FolioColors.inkSecondary(colorScheme))
+                    .frame(minWidth: 36, minHeight: 36)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(sortDirectionLabel(for: sortDirection))
+        }
+        .background(
+            RoundedRectangle(cornerRadius: 10)
+                .fill(FolioColors.searchBackground(colorScheme))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10)
+                .stroke(FolioColors.hairline(colorScheme), lineWidth: 0.5)
+        )
+    }
+
+    private func toggleSortDirection() {
+        let next: PoemSortDirection = (sortDirection == .descending) ? .ascending : .descending
+        withAnimation(.easeInOut(duration: 0.2)) {
+            switch sortOrder {
+            case .updatedAt: updatedAtDirectionRaw = next.rawValue
+            case .createdAt: createdAtDirectionRaw = next.rawValue
+            case .title: titleDirectionRaw = next.rawValue
+            }
+        }
     }
 
     private func sortDirectionLabel(for direction: PoemSortDirection) -> String {

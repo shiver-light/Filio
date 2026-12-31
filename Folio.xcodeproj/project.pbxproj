@@ -10,6 +10,8 @@
 		00852C74CD69FC0C47367666 /* PoemImageShareSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F04094A9F37C32B61006C6A /* PoemImageShareSheet.swift */; };
 		022F04063963E7DB1DCF6EE0 /* CollectionDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1EDE4115686846798F9EA80 /* CollectionDetailView.swift */; };
 		04C4C122AD6736E75921CF38 /* BackupRestoreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7BC05CCE201B5F33FCA28FF /* BackupRestoreView.swift */; };
+		0D76AD4BA3226455E9EEB66B /* OnlineSharesManagementView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D877508E4153F5641426D7B8 /* OnlineSharesManagementView.swift */; };
+		102D8BAFBB9D9CFF421F48CC /* OnlineGiftShareSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF23407A231276AFCA93D20A /* OnlineGiftShareSheet.swift */; };
 		1C4177CAAB8290AA7D4D5A07 /* CollectionArrangeSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89F776A20972B1E094982F3D /* CollectionArrangeSheets.swift */; };
 		1E62C0ABD644707C6D3DE71B /* PoemEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C8811E91C8E818EA4B89F93 /* PoemEditorView.swift */; };
 		27DD9851AABADE23388FBC24 /* BookshelfView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4607FC31A9DBC400DA8A91BA /* BookshelfView.swift */; };
@@ -17,8 +19,10 @@
 		41C619474F62096741A991AA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 24DDA8F196ACFB043EA613E8 /* Assets.xcassets */; };
 		43864667041C6E0A241BD185 /* BookReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A1FE21A7518DA599E11132B /* BookReaderView.swift */; };
 		4C816E7ED4091D7E8D529B2B /* RootTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD7FFDB59842D513884F9B46 /* RootTabView.swift */; };
+		4CAC72178F7FD8A395791CDF /* BookDesignStudioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5545672ADC0D1093F1AEFFE /* BookDesignStudioView.swift */; };
 		4FF862D239D685675C901BD2 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C2CFA125AFED333B13901F8 /* AppSettings.swift */; };
 		5477C797109972B7DF15E4C3 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = BA5436DFCCF18BD94C6B09B4 /* Localizable.xcstrings */; };
+		5A9CF9A2340A45052389E9DA /* CollectionShareSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D65DE0CC45DCCB6DD089E71 /* CollectionShareSheet.swift */; };
 		5D66D20231FB94CF147E9066 /* FolioCore in Frameworks */ = {isa = PBXBuildFile; productRef = B6A8CA359CE44514A50D825D /* FolioCore */; };
 		67CCE0A5B8A3B6D30755169C /* DesignSystem in Frameworks */ = {isa = PBXBuildFile; productRef = E359AAECE5A34B87299E4DF3 /* DesignSystem */; };
 		6F69E4D38D16BE53510508CE /* TypesettingEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E5BA672426D94EDC7E9ECB /* TypesettingEditorView.swift */; };
@@ -29,7 +33,9 @@
 		9C72855C5705E66023A0B3EA /* EditionListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6C01D2D8E1F7BFD0E16617C /* EditionListView.swift */; };
 		A6290CADE5C8CE6160168E50 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F49AD8A3B6750A03B0496DCE /* ProfileView.swift */; };
 		B6ADB5796E64EF2F629B917F /* FolioApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED4556A712E7A2B56DE80CBD /* FolioApp.swift */; };
+		BD3207C2B6C329C73BF53BC0 /* EPUBExportSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31470F0C1787D0062842F050 /* EPUBExportSheet.swift */; };
 		C26EBF7B0A3E27EBA74F5221 /* CollectionMetadataSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C9D9D105568DF75D6760F5D /* CollectionMetadataSheet.swift */; };
+		E7438096D50A16BF12D558EE /* BatchPoemImportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9236E10F43354B0A821CD1D9 /* BatchPoemImportView.swift */; };
 		E76D497CAF3B90B735F33672 /* SampleLibrarySeeder.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9CC32EA0F150B2CDA27B3A6 /* SampleLibrarySeeder.swift */; };
 		EA0B2C2C7AFA7DC431CE8BA7 /* PDFExportSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33EDEBF26CC6E998665993FB /* PDFExportSheet.swift */; };
 		EA45AB5F1D8D9B519B7A6C9C /* FolioTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D73FF8468112C40CEC30982 /* FolioTests.swift */; };
@@ -52,26 +58,32 @@
 		2225F61D987E515F8DD361AB /* BookPageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookPageView.swift; sourceTree = "<group>"; };
 		24DDA8F196ACFB043EA613E8 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		30E5BA672426D94EDC7E9ECB /* TypesettingEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypesettingEditorView.swift; sourceTree = "<group>"; };
+		31470F0C1787D0062842F050 /* EPUBExportSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EPUBExportSheet.swift; sourceTree = "<group>"; };
 		33EDEBF26CC6E998665993FB /* PDFExportSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFExportSheet.swift; sourceTree = "<group>"; };
 		3C9D9D105568DF75D6760F5D /* CollectionMetadataSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollectionMetadataSheet.swift; sourceTree = "<group>"; };
 		4607FC31A9DBC400DA8A91BA /* BookshelfView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookshelfView.swift; sourceTree = "<group>"; };
 		5B8BAAD0990BFEBF5AC22207 /* Folio.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Folio.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5D65DE0CC45DCCB6DD089E71 /* CollectionShareSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollectionShareSheet.swift; sourceTree = "<group>"; };
 		6BB51A125EC50A54621232F6 /* FolioTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = FolioTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		7C2CFA125AFED333B13901F8 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		88E736E10A3E272DD912AF5C /* FolioCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FolioCore; path = Packages/FolioCore; sourceTree = SOURCE_ROOT; };
 		89F776A20972B1E094982F3D /* CollectionArrangeSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollectionArrangeSheets.swift; sourceTree = "<group>"; };
 		8E3ADFB7FA799906F18D1B5C /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		9236E10F43354B0A821CD1D9 /* BatchPoemImportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BatchPoemImportView.swift; sourceTree = "<group>"; };
 		9A1FE21A7518DA599E11132B /* BookReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookReaderView.swift; sourceTree = "<group>"; };
 		9C8811E91C8E818EA4B89F93 /* PoemEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PoemEditorView.swift; sourceTree = "<group>"; };
 		9F04094A9F37C32B61006C6A /* PoemImageShareSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PoemImageShareSheet.swift; sourceTree = "<group>"; };
 		9F48DA7EB5EFF6289D105F0A /* ManuscriptsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManuscriptsView.swift; sourceTree = "<group>"; };
+		A5545672ADC0D1093F1AEFFE /* BookDesignStudioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookDesignStudioView.swift; sourceTree = "<group>"; };
 		BA5436DFCCF18BD94C6B09B4 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		BF23407A231276AFCA93D20A /* OnlineGiftShareSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnlineGiftShareSheet.swift; sourceTree = "<group>"; };
 		C0395FC813ABB179D1B38C83 /* BookCoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookCoverView.swift; sourceTree = "<group>"; };
 		C1EDE4115686846798F9EA80 /* CollectionDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollectionDetailView.swift; sourceTree = "<group>"; };
 		C6C01D2D8E1F7BFD0E16617C /* EditionListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditionListView.swift; sourceTree = "<group>"; };
 		CD7FFDB59842D513884F9B46 /* RootTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootTabView.swift; sourceTree = "<group>"; };
 		D4D69DE5BD8CE0F85D6FD99C /* DesignSystem */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DesignSystem; path = Packages/DesignSystem; sourceTree = SOURCE_ROOT; };
 		D7BC05CCE201B5F33FCA28FF /* BackupRestoreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupRestoreView.swift; sourceTree = "<group>"; };
+		D877508E4153F5641426D7B8 /* OnlineSharesManagementView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnlineSharesManagementView.swift; sourceTree = "<group>"; };
 		E4DBCCB6D13D6BA114FC6A0B /* PoemEditorSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PoemEditorSheets.swift; sourceTree = "<group>"; };
 		E9CC32EA0F150B2CDA27B3A6 /* SampleLibrarySeeder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleLibrarySeeder.swift; sourceTree = "<group>"; };
 		EBE409BC376E62C51F56EA95 /* CoverEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverEditorView.swift; sourceTree = "<group>"; };
@@ -103,6 +115,7 @@
 		0C6F37C6374F184574770E35 /* Manuscripts */ = {
 			isa = PBXGroup;
 			children = (
+				9236E10F43354B0A821CD1D9 /* BatchPoemImportView.swift */,
 				9F48DA7EB5EFF6289D105F0A /* ManuscriptsView.swift */,
 				E4DBCCB6D13D6BA114FC6A0B /* PoemEditorSheets.swift */,
 				9C8811E91C8E818EA4B89F93 /* PoemEditorView.swift */,
@@ -153,6 +166,7 @@
 			isa = PBXGroup;
 			children = (
 				D7BC05CCE201B5F33FCA28FF /* BackupRestoreView.swift */,
+				D877508E4153F5641426D7B8 /* OnlineSharesManagementView.swift */,
 				F49AD8A3B6750A03B0496DCE /* ProfileView.swift */,
 			);
 			path = Profile;
@@ -210,13 +224,17 @@
 		E4DCB4BD073EDFF6C5E3FAB7 /* Bookshelf */ = {
 			isa = PBXGroup;
 			children = (
+				A5545672ADC0D1093F1AEFFE /* BookDesignStudioView.swift */,
 				9A1FE21A7518DA599E11132B /* BookReaderView.swift */,
 				4607FC31A9DBC400DA8A91BA /* BookshelfView.swift */,
 				89F776A20972B1E094982F3D /* CollectionArrangeSheets.swift */,
 				C1EDE4115686846798F9EA80 /* CollectionDetailView.swift */,
 				3C9D9D105568DF75D6760F5D /* CollectionMetadataSheet.swift */,
+				5D65DE0CC45DCCB6DD089E71 /* CollectionShareSheet.swift */,
 				EBE409BC376E62C51F56EA95 /* CoverEditorView.swift */,
 				C6C01D2D8E1F7BFD0E16617C /* EditionListView.swift */,
+				31470F0C1787D0062842F050 /* EPUBExportSheet.swift */,
+				BF23407A231276AFCA93D20A /* OnlineGiftShareSheet.swift */,
 				33EDEBF26CC6E998665993FB /* PDFExportSheet.swift */,
 				30E5BA672426D94EDC7E9ECB /* TypesettingEditorView.swift */,
 			);
@@ -339,17 +357,23 @@
 			files = (
 				4FF862D239D685675C901BD2 /* AppSettings.swift in Sources */,
 				04C4C122AD6736E75921CF38 /* BackupRestoreView.swift in Sources */,
+				E7438096D50A16BF12D558EE /* BatchPoemImportView.swift in Sources */,
 				75D094E7EEDB89E8C829215B /* BookCoverView.swift in Sources */,
+				4CAC72178F7FD8A395791CDF /* BookDesignStudioView.swift in Sources */,
 				34E43E92758BAA9421E7497B /* BookPageView.swift in Sources */,
 				43864667041C6E0A241BD185 /* BookReaderView.swift in Sources */,
 				27DD9851AABADE23388FBC24 /* BookshelfView.swift in Sources */,
 				1C4177CAAB8290AA7D4D5A07 /* CollectionArrangeSheets.swift in Sources */,
 				022F04063963E7DB1DCF6EE0 /* CollectionDetailView.swift in Sources */,
 				C26EBF7B0A3E27EBA74F5221 /* CollectionMetadataSheet.swift in Sources */,
+				5A9CF9A2340A45052389E9DA /* CollectionShareSheet.swift in Sources */,
 				8C7CDFCF1701C15ED992C78B /* CoverEditorView.swift in Sources */,
+				BD3207C2B6C329C73BF53BC0 /* EPUBExportSheet.swift in Sources */,
 				9C72855C5705E66023A0B3EA /* EditionListView.swift in Sources */,
 				B6ADB5796E64EF2F629B917F /* FolioApp.swift in Sources */,
 				EA7847C7A4AC44F569422A73 /* ManuscriptsView.swift in Sources */,
+				102D8BAFBB9D9CFF421F48CC /* OnlineGiftShareSheet.swift in Sources */,
+				0D76AD4BA3226455E9EEB66B /* OnlineSharesManagementView.swift in Sources */,
 				EA0B2C2C7AFA7DC431CE8BA7 /* PDFExportSheet.swift in Sources */,
 				8102381BFCB5D7FBF40C6988 /* PoemEditorSheets.swift in Sources */,
 				1E62C0ABD644707C6D3DE71B /* PoemEditorView.swift in Sources */,

@@ -16,7 +16,7 @@ struct SelectPoemsSheet: View {
     let collection: Collection
     var isInitialSelection: Bool = false
     @State private var searchQuery: String = ""
-    @State private var selectedIDs: Set<UUID> = []
+    @State private var selectedIDs: [UUID] = []
 
     private var includedIDs: Set<UUID> {
         Set(collection.items.compactMap { $0.kind == .poem ? $0.poem?.id : nil })
@@ -41,22 +41,30 @@ struct SelectPoemsSheet: View {
                 } else {
                     List(filteredPoems) { poem in
                         let alreadyIncluded = includedIDs.contains(poem.id)
-                        let isSelected = selectedIDs.contains(poem.id)
+                        let selectionOrder = selectedIDs.firstIndex(of: poem.id).map { $0 + 1 }
                         Button {
                             guard !alreadyIncluded else { return }
-                            if isSelected {
-                                selectedIDs.remove(poem.id)
+                            if let idx = selectedIDs.firstIndex(of: poem.id) {
+                                selectedIDs.remove(at: idx)
                             } else {
-                                selectedIDs.insert(poem.id)
+                                selectedIDs.append(poem.id)
                             }
                         } label: {
                             HStack(spacing: 12) {
-                                Image(systemName: alreadyIncluded ? "checkmark.circle.fill" : (isSelected ? "checkmark.circle.fill" : "circle"))
-                                    .foregroundStyle(
-                                        alreadyIncluded
-                                        ? FolioTheme.inkTertiary(for: colorScheme)
-                                        : (isSelected ? FolioTheme.accentLiterary(for: colorScheme) : FolioTheme.inkTertiary(for: colorScheme))
-                                    )
+                                if alreadyIncluded {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundStyle(FolioTheme.inkTertiary(for: colorScheme))
+                                } else if let order = selectionOrder {
+                                    Text("\(order)")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.white)
+                                        .frame(width: 22, height: 22)
+                                        .background(FolioTheme.accentLiterary(for: colorScheme))
+                                        .clipShape(Circle())
+                                } else {
+                                    Image(systemName: "circle")
+                                        .foregroundStyle(FolioTheme.inkTertiary(for: colorScheme))
+                                }
 
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(poem.isUntitled ? settings.localized("manuscripts.untitled") : poem.title)
@@ -95,7 +103,8 @@ struct SelectPoemsSheet: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(settings.localizedFormat("select_poems.add", selectedIDs.count)) {
-                        let poemsToAdd = allPoems.filter { selectedIDs.contains($0.id) }
+                        let poemByID = Dictionary(uniqueKeysWithValues: allPoems.map { ($0.id, $0) })
+                        let poemsToAdd = selectedIDs.compactMap { poemByID[$0] }
                         CollectionService.addPoems(poemsToAdd, to: collection, in: modelContext)
                         dismiss()
                     }
@@ -198,5 +207,57 @@ struct CollectionNodeEditorSheet: View {
                 imageData = node.imageData
             }
         }
+    }
+}
+
+// MARK: - Arrangement Epigraph Override Sheet for a Poem Node
+
+struct PoemNodeOverrideSheet: View {
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+
+    let node: CollectionItem
+    @State private var epigraphOverride: String = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField(
+                        "",
+                        text: $epigraphOverride,
+                        prompt: Text(settings.localized("editor.metadata.epigraph.placeholder")),
+                        axis: .vertical
+                    )
+                    .lineLimit(2...4)
+                } header: {
+                    Text(settings.localized("collection.arrange.poem_override"))
+                } footer: {
+                    Text(settings.localized("collection.arrange.poem_override_footer"))
+                }
+            }
+            .navigationTitle(node.poem?.title.isEmpty == false ? node.poem!.title : settings.localized("manuscripts.untitled"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(settings.localized("manuscripts.cancel")) {
+                        dismiss()
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(settings.localized("collection.metadata.save")) {
+                        node.epigraphOverride = epigraphOverride
+                        node.collection?.updatedAt = Date()
+                        try? modelContext.save()
+                        dismiss()
+                    }
+                }
+            }
+            .onAppear {
+                epigraphOverride = node.epigraphOverride
+            }
+        }
+        .presentationDetents([.medium])
     }
 }

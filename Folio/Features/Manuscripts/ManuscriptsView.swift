@@ -23,7 +23,7 @@ struct ManuscriptsView: View {
     @State private var splitIsNewDraft: Bool = false
 
     @State private var isSelecting: Bool = false
-    @State private var selectedPoemIDs: Set<UUID> = []
+    @State private var selectedPoemIDs: [UUID] = []
     @State private var poemToDelete: Poem?
     @State private var poemToCollect: Poem?
     @State private var showBatchDeleteConfirm: Bool = false
@@ -35,7 +35,8 @@ struct ManuscriptsView: View {
     }
 
     private var selectedPoems: [Poem] {
-        poems.filter { selectedPoemIDs.contains($0.id) }
+        let poemByID = Dictionary(uniqueKeysWithValues: poems.map { ($0.id, $0) })
+        return selectedPoemIDs.compactMap { poemByID[$0] }
     }
 
     var body: some View {
@@ -205,13 +206,18 @@ struct ManuscriptsView: View {
                             } label: {
                                 HStack(spacing: 12) {
                                     if isSelecting {
-                                        Image(systemName: selectedPoemIDs.contains(poem.id) ? "checkmark.circle.fill" : "circle")
-                                            .foregroundStyle(
-                                                selectedPoemIDs.contains(poem.id)
-                                                ? FolioColors.accent(colorScheme)
-                                                : FolioColors.inkTertiary(colorScheme)
-                                            )
-                                            .font(.system(size: 20))
+                                        if let order = selectedPoemIDs.firstIndex(of: poem.id).map({ $0 + 1 }) {
+                                            Text("\(order)")
+                                                .font(.caption.weight(.semibold))
+                                                .foregroundStyle(.white)
+                                                .frame(width: 22, height: 22)
+                                                .background(FolioColors.accent(colorScheme))
+                                                .clipShape(Circle())
+                                        } else {
+                                            Image(systemName: "circle")
+                                                .foregroundStyle(FolioColors.inkTertiary(colorScheme))
+                                                .font(.system(size: 20))
+                                        }
                                     }
                                     poemRow(poem)
                                 }
@@ -415,10 +421,10 @@ struct ManuscriptsView: View {
     }
 
     private func toggleSelection(_ id: UUID) {
-        if selectedPoemIDs.contains(id) {
-            selectedPoemIDs.remove(id)
+        if let idx = selectedPoemIDs.firstIndex(of: id) {
+            selectedPoemIDs.remove(at: idx)
         } else {
-            selectedPoemIDs.insert(id)
+            selectedPoemIDs.append(id)
         }
     }
 

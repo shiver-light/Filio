@@ -14,6 +14,7 @@ struct ProfileView: View {
     @State private var bio: String = ""
     @State private var hasLoaded = false
     @State private var showAuthorEditor = false
+    @State private var importEntryKind: BatchImportEntryKind?
 
     private var profile: AuthorProfile? {
         profiles.first
@@ -124,6 +125,12 @@ struct ProfileView: View {
 
                 Section(settings.localized("profile.section.library")) {
                     NavigationLink {
+                        OnlineSharesManagementView()
+                    } label: {
+                        Text(settings.localized("online_manage.title"))
+                    }
+
+                    NavigationLink {
                         ExportRecordsListView(records: exportRecords)
                     } label: {
                         HStack {
@@ -141,17 +148,15 @@ struct ProfileView: View {
                     }
 
                     Button {
-                        SampleLibrarySeeder.seedOriginalSampleCollection(in: modelContext)
+                        importEntryKind = .paste
                     } label: {
-                        Text(settings.localized("profile.seed_sample"))
+                        Text(settings.localized("manuscripts.import_text"))
                     }
 
-                    if SampleLibrarySeeder.hasSampleCollection(in: modelContext) {
-                        Button(role: .destructive) {
-                            SampleLibrarySeeder.clearSampleCollection(in: modelContext)
-                        } label: {
-                            Text(settings.localized("profile.clear_sample"))
-                        }
+                    Button {
+                        importEntryKind = .file
+                    } label: {
+                        Text(settings.localized("manuscripts.import_file"))
                     }
                 }
 
@@ -199,6 +204,9 @@ struct ProfileView: View {
                     }
                 }
                 .presentationDetents([.medium])
+            }
+            .sheet(item: $importEntryKind) { kind in
+                BatchPoemImportView(entryKind: kind)
             }
             .onAppear {
                 let active = profile ?? FolioModelContainer.ensureAuthorProfile(in: modelContext)

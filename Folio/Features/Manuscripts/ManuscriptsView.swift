@@ -17,7 +17,8 @@ struct ManuscriptsView: View {
 
     @State private var searchQuery: String = ""
     @State private var selectedFilter: PoemFilter = .all
-    @State private var sortOrder: PoemSortOrder = .updatedAt
+    @AppStorage("manuscripts.sortOrder") private var sortOrderRaw: String = PoemSortOrder.updatedAt.rawValue
+    @AppStorage("manuscripts.sortDirection") private var sortDirectionRaw: String = PoemSortDirection.descending.rawValue
     @State private var navigationPath: [ManuscriptDestination] = []
     @State private var selectedSplitPoem: Poem?
     @State private var splitIsNewDraft: Bool = false
@@ -28,10 +29,19 @@ struct ManuscriptsView: View {
     @State private var poemToCollect: Poem?
     @State private var showBatchDeleteConfirm: Bool = false
     @State private var showBatchCollectSheet: Bool = false
+    @FocusState private var isSearchFocused: Bool
+
+    private var sortOrder: PoemSortOrder {
+        PoemSortOrder(rawValue: sortOrderRaw) ?? .updatedAt
+    }
+
+    private var sortDirection: PoemSortDirection {
+        PoemSortDirection(rawValue: sortDirectionRaw) ?? sortOrder.defaultDirection
+    }
 
     private var filteredPoems: [Poem] {
         let filtered = PoemService.filterPoems(poems, filter: selectedFilter, query: searchQuery)
-        return PoemService.sortPoems(filtered, by: sortOrder)
+        return PoemService.sortPoems(filtered, by: sortOrder, direction: sortDirection)
     }
 
     private var selectedPoems: [Poem] {
@@ -158,14 +168,37 @@ struct ManuscriptsView: View {
                     }
 
                     Menu {
-                        ForEach(PoemSortOrder.allCases) { order in
-                            Button {
-                                sortOrder = order
-                            } label: {
-                                HStack {
-                                    Text(settings.localized("manuscripts.sort.\(order.rawValue)"))
-                                    if sortOrder == order {
-                                        Image(systemName: "checkmark")
+                        Section(settings.localized("manuscripts.sort.section.by")) {
+                            ForEach(PoemSortOrder.allCases) { order in
+                                Button {
+                                    if sortOrder != order {
+                                        sortOrderRaw = order.rawValue
+                                        sortDirectionRaw = order.defaultDirection.rawValue
+                                    }
+                                } label: {
+                                    HStack {
+                                        Text(settings.localized("manuscripts.sort.\(order.rawValue)"))
+                                        if sortOrder == order {
+                                            Image(systemName: "checkmark")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Section(settings.localized("manuscripts.sort.section.direction")) {
+                            let directions: [PoemSortDirection] = sortOrder == .title
+                                ? [.ascending, .descending]
+                                : [.descending, .ascending]
+                            ForEach(directions) { direction in
+                                Button {
+                                    sortDirectionRaw = direction.rawValue
+                                } label: {
+                                    HStack {
+                                        Text(sortDirectionLabel(for: direction))
+                                        if sortDirection == direction {
+                                            Image(systemName: "checkmark")
+                                        }
                                     }
                                 }
                             }
@@ -195,6 +228,7 @@ struct ManuscriptsView: View {
                     List {
                         ForEach(filteredPoems) { poem in
                             Button {
+                                isSearchFocused = false
                                 if isSelecting {
                                     toggleSelection(poem.id)
                                 } else if horizontalSizeClass == .regular {
@@ -269,6 +303,7 @@ struct ManuscriptsView: View {
                     }
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
+                    .scrollDismissesKeyboard(.interactively)
                 }
 
                 if isSelecting {
@@ -349,34 +384,47 @@ struct ManuscriptsView: View {
 
     private var searchBar: some View {
         HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 15))
-                .foregroundStyle(FolioColors.inkSecondary(colorScheme))
-            TextField(
-                "",
-                text: $searchQuery,
-                prompt: Text(settings.localized("manuscripts.search.placeholder"))
-                    .foregroundStyle(FolioColors.inkTertiary(colorScheme))
-            )
-            .font(.system(size: 15))
-            .foregroundStyle(FolioColors.inkPrimary(colorScheme))
-            if !searchQuery.isEmpty {
-                Button {
-                    searchQuery = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 14))
-                        .foregroundStyle(FolioColors.inkTertiary(colorScheme))
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 15))
+                    .foregroundStyle(FolioColors.inkSecondary(colorScheme))
+                TextField("", text: $searchQuery)
+                    .font(.system(size: 15))
+                    .foregroundStyle(FolioColors.inkPrimary(colorScheme))
+                    .focused($isSearchFocused)
+                    .submitLabel(.search)
+                    .onSubmit {
+                        isSearchFocused = false
+                    }
+                    .accessibilityLabel(settings.localized("manuscripts.search.placeholder"))
+                if !searchQuery.isEmpty {
+                    Button {
+                        searchQuery = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 14))
+                            .foregroundStyle(FolioColors.inkTertiary(colorScheme))
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 13)
+            .frame(minHeight: 44)
+            .background(
+                RoundedRectangle(cornerRadius: 11)
+                    .fill(FolioColors.searchBackground(colorScheme))
+            )
+
+            if isSearchFocused {
+                Button(settings.localized("common.cancel")) {
+                    isSearchFocused = false
+                }
+                .font(.system(size: 15))
+                .foregroundStyle(FolioColors.accent(colorScheme))
+                .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }
-        .padding(.horizontal, 13)
-        .frame(minHeight: 44)
-        .background(
-            RoundedRectangle(cornerRadius: 11)
-                .fill(FolioColors.searchBackground(colorScheme))
-        )
+        .animation(.easeOut(duration: 0.18), value: isSearchFocused)
     }
 
     private func poemRow(_ poem: Poem) -> some View {
@@ -420,6 +468,21 @@ struct ManuscriptsView: View {
         .contentShape(Rectangle())
     }
 
+    private func sortDirectionLabel(for direction: PoemSortDirection) -> String {
+        if sortOrder == .title {
+            return settings.localized(
+                direction == .ascending
+                ? "manuscripts.sort.direction.title_ascending"
+                : "manuscripts.sort.direction.title_descending"
+            )
+        }
+        return settings.localized(
+            direction == .descending
+            ? "manuscripts.sort.direction.newest_first"
+            : "manuscripts.sort.direction.oldest_first"
+        )
+    }
+
     private func toggleSelection(_ id: UUID) {
         if let idx = selectedPoemIDs.firstIndex(of: id) {
             selectedPoemIDs.remove(at: idx)
@@ -429,6 +492,7 @@ struct ManuscriptsView: View {
     }
 
     private func createAndOpenPoem() {
+        isSearchFocused = false
         // Keep brand-new blank poem out of SwiftData until user enters content.
         let poem = Poem()
         if horizontalSizeClass == .regular {

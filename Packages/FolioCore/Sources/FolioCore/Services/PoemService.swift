@@ -17,6 +17,22 @@ public enum PoemSortOrder: String, CaseIterable, Identifiable, Sendable {
     case title
 
     public var id: String { rawValue }
+
+    /// Default sort direction for each sort basis (newest-first for dates, ascending for titles).
+    public var defaultDirection: PoemSortDirection {
+        switch self {
+        case .updatedAt, .createdAt: return .descending
+        case .title: return .ascending
+        }
+    }
+}
+
+/// Direction for sorting manuscripts.
+public enum PoemSortDirection: String, CaseIterable, Identifiable, Sendable {
+    case descending
+    case ascending
+
+    public var id: String { rawValue }
 }
 
 /// Line-level diff entry comparing a historical revision against the current manuscript.
@@ -68,16 +84,47 @@ public enum PoemService {
         }
     }
 
-    /// Sorts poems by updatedAt, createdAt, or title.
+    /// Sorts poems by updatedAt, createdAt, or title using the order's default direction.
     public static func sortPoems(_ poems: [Poem], by order: PoemSortOrder) -> [Poem] {
-        switch order {
-        case .updatedAt:
-            return poems.sorted { $0.updatedAt > $1.updatedAt }
-        case .createdAt:
-            return poems.sorted { $0.createdAt > $1.createdAt }
-        case .title:
-            return poems.sorted {
-                $0.title.localizedStandardCompare($1.title) == .orderedAscending
+        sortPoems(poems, by: order, direction: order.defaultDirection)
+    }
+
+    /// Sorts poems by updatedAt, createdAt, or title with explicit direction and deterministic tie-breakers.
+    public static func sortPoems(
+        _ poems: [Poem],
+        by order: PoemSortOrder,
+        direction: PoemSortDirection
+    ) -> [Poem] {
+        let dir = direction
+        return poems.sorted { lhs, rhs in
+            switch order {
+            case .updatedAt:
+                if lhs.updatedAt != rhs.updatedAt {
+                    return dir == .descending ? (lhs.updatedAt > rhs.updatedAt) : (lhs.updatedAt < rhs.updatedAt)
+                }
+                if lhs.createdAt != rhs.createdAt {
+                    return dir == .descending ? (lhs.createdAt > rhs.createdAt) : (lhs.createdAt < rhs.createdAt)
+                }
+                return lhs.id.uuidString < rhs.id.uuidString
+
+            case .createdAt:
+                if lhs.createdAt != rhs.createdAt {
+                    return dir == .descending ? (lhs.createdAt > rhs.createdAt) : (lhs.createdAt < rhs.createdAt)
+                }
+                if lhs.updatedAt != rhs.updatedAt {
+                    return dir == .descending ? (lhs.updatedAt > rhs.updatedAt) : (lhs.updatedAt < rhs.updatedAt)
+                }
+                return lhs.id.uuidString < rhs.id.uuidString
+
+            case .title:
+                let cmp = lhs.title.localizedStandardCompare(rhs.title)
+                if cmp != .orderedSame {
+                    return dir == .ascending ? (cmp == .orderedAscending) : (cmp == .orderedDescending)
+                }
+                if lhs.updatedAt != rhs.updatedAt {
+                    return lhs.updatedAt > rhs.updatedAt
+                }
+                return lhs.id.uuidString < rhs.id.uuidString
             }
         }
     }

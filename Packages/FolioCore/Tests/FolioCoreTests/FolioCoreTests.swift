@@ -532,6 +532,43 @@ final class FolioCoreTests: XCTestCase {
         XCTAssertTrue(((try? context.fetch(FetchDescriptor<Poem>())) ?? []).isEmpty)
     }
 
+    func testPoemSortingDirectionsAndStableTieBreakers() throws {
+        let now = Date()
+        let idLow = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+        let idHigh = UUID(uuidString: "00000000-0000-0000-0000-000000000002")!
+
+        let p1 = Poem(id: idHigh, title: "A 诗", body: "1", createdAt: now, updatedAt: now)
+        let p2 = Poem(id: idLow, title: "A 诗", body: "2", createdAt: now, updatedAt: now)
+        let p3 = Poem(title: "B 诗", body: "3", createdAt: now.addingTimeInterval(-50), updatedAt: now.addingTimeInterval(-50))
+
+        // Defaults: dates descending, title ascending
+        XCTAssertEqual(PoemSortOrder.updatedAt.defaultDirection, .descending)
+        XCTAssertEqual(PoemSortOrder.createdAt.defaultDirection, .descending)
+        XCTAssertEqual(PoemSortOrder.title.defaultDirection, .ascending)
+
+        // Ascending & descending on updatedAt and createdAt
+        XCTAssertEqual(
+            PoemService.sortPoems([p1, p3], by: .updatedAt, direction: .ascending).map(\.id),
+            [p3.id, p1.id]
+        )
+        XCTAssertEqual(
+            PoemService.sortPoems([p1, p3], by: .createdAt, direction: .ascending).map(\.id),
+            [p3.id, p1.id]
+        )
+
+        // Descending on title ("B 诗" > "A 诗")
+        XCTAssertEqual(
+            PoemService.sortPoems([p1, p3], by: .title, direction: .descending).map(\.id),
+            [p3.id, p1.id]
+        )
+
+        // Stable tie-breaker when dates & titles are identical (idLow < idHigh regardless of input order)
+        let tieA = PoemService.sortPoems([p1, p2], by: .updatedAt, direction: .descending).map(\.id)
+        let tieB = PoemService.sortPoems([p2, p1], by: .updatedAt, direction: .descending).map(\.id)
+        XCTAssertEqual(tieA, [idLow, idHigh])
+        XCTAssertEqual(tieA, tieB)
+    }
+
     func testRevisionLineDiffAndSchemaVersion() throws {
         XCTAssertEqual(FolioSchemaV1.versionIdentifier, Schema.Version(1, 0, 0))
 
